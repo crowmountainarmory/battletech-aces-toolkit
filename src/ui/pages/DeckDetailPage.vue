@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
+import CommanderCardEditTemplate from '../organisms/CommanderCardEditTemplate.vue'
 import type { CommanderCardDto, CommanderModeDto } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
@@ -12,17 +13,18 @@ const route = useRoute()
 const deck = ref<DeckDto | null>(null)
 const isLoading = ref(true)
 const errorMessage = ref('')
+const isEditingCommanderCard = ref(false)
 
-const commanderCard = computed<CommanderCardDto>(() => ({
+const commanderCard = ref<CommanderCardDto>({
   id: 'cmd-1',
   type: 'commander',
   name: 'Alicia Mercer',
   faction: 'Wolf’s Dragoons',
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
-}))
+})
 
-const commanderMode = computed<CommanderModeDto>(() => ({
+const commanderMode = ref<CommanderModeDto>({
   id: 'mode-1',
   commanderCardId: commanderCard.value.id,
   mode: 'A',
@@ -37,7 +39,7 @@ const commanderMode = computed<CommanderModeDto>(() => ({
   strategyDecisions: ['Prioritize mobility', 'Coordinate with artillery', 'Protect command line'],
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
-}))
+})
 
 const deckId = computed(() => {
   const { id } = route.params
@@ -100,7 +102,20 @@ watch(
         </div>
 
         <div class="flex justify-center pt-4">
-          <CommanderCardTemplate :commander="commanderCard" :mode="commanderMode" :initial-flipped="false" />
+          <CommanderCardEditTemplate
+            v-if="isEditingCommanderCard"
+            v-model:commander="commanderCard"
+            v-model:mode="commanderMode"
+            :initial-flipped="false"
+            @save="isEditingCommanderCard = false"
+          />
+          <CommanderCardTemplate
+            v-else
+            :commander="commanderCard"
+            :mode="commanderMode"
+            :initial-flipped="false"
+            @edit="isEditingCommanderCard = true"
+          />
         </div>
       </div>
 

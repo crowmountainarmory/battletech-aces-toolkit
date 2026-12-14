@@ -232,3 +232,4 @@ src/
 
 ## 11. Alignment Reference
 Role boundaries and interaction ownership are defined in [Agents.md](./Agents.md).
+UI/UX styling and interaction-mode conventions are defined in [design.md](./design.md).

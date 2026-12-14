@@ -76,3 +76,9 @@ For implementation review/approval before scaffolding changes:
 - External adapter failures must surface explicitly (no silent fallback that hides data loss/rule drift).
 - Any schema/rules-engine changes must preserve backward compatibility via migration/version strategy.
 
+---
+
+## Related Documents
+- [architecture.md](./architecture.md) - system architecture and domain model.
+- [design.md](./design.md) - UI/UX styling and interaction-mode conventions.
+
