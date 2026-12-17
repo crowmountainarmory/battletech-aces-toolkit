@@ -57,12 +57,13 @@ function positionControls(event: Event, index: number): void {
     @dragover.prevent
     @drop.prevent="drop($event, items.length)"
   >
-    <div class="flex items-start justify-between gap-1">
-      <h4 class="m-0 min-w-0 break-words text-[0.65rem] font-semibold uppercase text-violet-200">{{ label }}</h4>
+    <div class="relative flex items-start justify-between gap-1">
+      <h4 class="m-0 min-w-0 break-words text-[0.8rem] font-semibold uppercase text-violet-200" :class="{ 'flex-1': $slots.header }"><slot name="header">{{ label }}</slot></h4>
       <button
         v-if="selectedFilter"
         type="button"
         class="rounded px-1 text-violet-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-violet-300"
+        :class="{ 'absolute right-0': $slots.header }"
         :aria-label="`Add selected filter to ${label}`"
         :disabled="items.length >= maxCommanderGroupFilters"
         :title="items.length >= maxCommanderGroupFilters ? 'Maximum of five filters' : undefined"
