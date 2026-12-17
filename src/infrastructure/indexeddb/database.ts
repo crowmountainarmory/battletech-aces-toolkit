@@ -1,7 +1,7 @@
 import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 6
+const DATABASE_VERSION = 7
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -9,6 +9,8 @@ export const objectStoreNames = {
   ruleFilters: 'ruleFilters',
   movementFilters: 'movementFilters',
   movementFilterActions: 'movementFilterActions',
+  commanderCards: 'commanderCards',
+  commanderModes: 'commanderModes',
   metadata: 'metadata',
 } as const
 
@@ -91,6 +93,15 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
       database.createObjectStore(objectStoreNames.metadata, { keyPath: 'key' })
     }
 
+    if (!database.objectStoreNames.contains(objectStoreNames.commanderCards)) {
+      database.createObjectStore(objectStoreNames.commanderCards, { keyPath: 'id' })
+    }
+
+    if (!database.objectStoreNames.contains(objectStoreNames.commanderModes)) {
+      const store = database.createObjectStore(objectStoreNames.commanderModes, { keyPath: 'id' })
+      store.createIndex('commanderCardId', 'commanderCardId', { unique: false })
+    }
+
     if (transaction && event.oldVersion === 0) {
       const ruleFilterStore = transaction.objectStore(objectStoreNames.ruleFilters)
 
@@ -133,13 +144,15 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
         }
       }
 
-      for (const color of ['red', 'yellow', 'blue'] as const) {
-        const key = `${color}-command-list`
-        const lookup = ruleFilterStore.get(stableRuleFilterId('combat', key))
-        lookup.onsuccess = () => {
-          const record = lookup.result
-          if (record?.type === 'combat' && record.key === key && record.iconName === null) {
-            ruleFilterStore.put({ ...record, iconName: color })
+      if (event.oldVersion < 6) {
+        for (const color of ['red', 'yellow', 'blue'] as const) {
+          const key = `${color}-command-list`
+          const lookup = ruleFilterStore.get(stableRuleFilterId('combat', key))
+          lookup.onsuccess = () => {
+            const record = lookup.result
+            if (record?.type === 'combat' && record.key === key && record.iconName === null) {
+              ruleFilterStore.put({ ...record, iconName: color })
+            }
           }
         }
       }

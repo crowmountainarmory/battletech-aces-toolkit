@@ -159,6 +159,8 @@ Persist optional evaluation traces for replay/debugging:
 - Store Movement and Combat cards independently so they can be authored and reused separately.
 - Store Commander Modes separately from Commander Cards so one commander can expose many modes without duplicating name/faction data.
 - Store Rule Filters in their own table and reference them through ordered join records rather than duplicating rule text inside cards.
+- The commander workspace stores cards and modes per deck in IndexedDB. Its existing mode filter arrays accept filter IDs for library entries and retain legacy text entries.
+- Commander orders and support orders remain arrays for compatibility. The editor displays existing entries joined by commas and saves an edited input as a single entry (or an empty array when cleared).
 - Rule Filters may name an Aces icon from `src/assets/aces_icons/`; a null icon means the label is displayed without one. Existing filter labels and IDs remain unchanged when icons are added.
 - Use separate ordered join DTOs for each owner/group combination so movement profiles and commander target groups remain explicit and queryable.
 - Use Rule Filter `type` as a validation guard so movement profiles cannot accidentally consume combat filters and vice versa.

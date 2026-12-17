@@ -13,7 +13,7 @@ let defaultRuleFilterSeeds
 let toRuleFilterRecord
 
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+  server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   ;({ displayRuleListItem } = await server.ssrLoadModule('/src/ui/atoms/ruleFilterIcons.ts'))
   ;({ default: RuleListField } = await server.ssrLoadModule('/src/ui/atoms/RuleListField.vue'))
   ;({ default: EditableListTray } = await server.ssrLoadModule('/src/ui/atoms/EditableListTray.vue'))

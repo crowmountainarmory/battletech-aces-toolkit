@@ -12,7 +12,11 @@ Guidelines for how UI/UX should be designed and built across the BattleTech Aces
 ## 2. Inline Editing Principle
 The core UI design principle is **inline interaction** — users view and edit content in place, without navigating to separate forms or screens.
 
-Each interactive zone (e.g. a card, a filter, an actions list) supports two modes:
+The commander workspace shows both card faces alongside the compact filter library. Each face has three filter columns and a single inline orders input. Filters can be dragged between the library and card groups or added using the keyboard, and can be reordered or removed in place.
+
+Commander faces retain a 2.5:3.5 aspect ratio and scale their contents to fit. Filter tiles have a fixed height; groups accept up to five filters and strategy decisions are limited to four. Existing over-limit entries remain accessible through card scrolling for editing or removal.
+
+Other interactive zones may use two modes:
 
 ### View Mode
 - Displays the zone's current content read-only.
