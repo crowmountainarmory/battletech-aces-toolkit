@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="token-triangle">
+            <path d="M50,10L90,85L10,85L50,10Z" style="fill:rgb(13,17,21);fill-rule:nonzero;stroke:rgb(59,130,246);stroke-width:4px;stroke-linejoin:round;" />
+            <path d="M50,22L80,80L20,80L50,22Z" style="fill:none;fill-rule:nonzero;stroke:rgb(59,130,246);stroke-width:1.5px;stroke-linejoin:round;stroke-dasharray:6,4;" />
+        </g>
+        <path d="M43,62L57,62M50,55L50,69" style="fill-rule:nonzero;stroke:rgb(59,130,246);stroke-width:4px;stroke-linecap:round;" />
+        <path d="M50,28L64,50L36,50L50,28Z" style="fill:rgb(59,130,246);fill-rule:nonzero;" />
+    </svg>

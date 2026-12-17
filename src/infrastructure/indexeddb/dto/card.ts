@@ -1,4 +1,5 @@
 import type { Uuid } from './deck'
+import type { AcesIconName } from './acesIcon'
 
 export type CardType = 'movement' | 'combat' | 'commander'
 export type MovementProfile = 'aggressive' | 'balanced' | 'cautious'
@@ -61,6 +62,7 @@ export interface RuleFilterDto {
   key: string
   label: string
   description: string | null
+  iconName: AcesIconName | null
   createdAt: string
   updatedAt: string
 }

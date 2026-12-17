@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import RuleFilterItem from './RuleFilterItem.vue'
+import { displayRuleListItem } from './ruleFilterIcons'
 
 const props = withDefaults(
   defineProps<{
     label?: string
     addLabel?: string
     reorderable?: boolean
+    ruleFilters?: boolean
   }>(),
   {
     addLabel: 'Add item',
@@ -78,11 +81,11 @@ function dropItem(index: number): void {
         @drop.prevent="dropItem(index)"
         @dragend="draggedIndex = null"
       >
-        {{ item }}
+        <RuleFilterItem :item="item" :rule-filters="ruleFilters" />
         <button
           class="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-red-500 text-[0.55rem] leading-none text-white opacity-0 shadow transition group-hover:opacity-100 focus:opacity-100"
           type="button"
-          aria-label="Remove item"
+          :aria-label="`Remove ${displayRuleListItem(item, ruleFilters ?? false).originalLabel}`"
           @click="removeItem(index)"
         >
           ×

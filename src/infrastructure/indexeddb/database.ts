@@ -1,7 +1,7 @@
-import { defaultRuleFilterSeeds, toRuleFilterRecord } from './seeds/ruleFilters'
+import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 3
+const DATABASE_VERSION = 6
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -22,7 +22,7 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
 export async function openToolkitDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
-  request.onupgradeneeded = () => {
+  request.onupgradeneeded = (event) => {
     const database = request.result
     const transaction = request.transaction
 
@@ -91,12 +91,57 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
       database.createObjectStore(objectStoreNames.metadata, { keyPath: 'key' })
     }
 
-    if (transaction) {
+    if (transaction && event.oldVersion === 0) {
       const ruleFilterStore = transaction.objectStore(objectStoreNames.ruleFilters)
 
       for (const seed of defaultRuleFilterSeeds) {
         const record = toRuleFilterRecord(seed)
         ruleFilterStore.put(record)
+      }
+    } else if (transaction) {
+      const ruleFilterStore = transaction.objectStore(objectStoreNames.ruleFilters)
+      const cursorRequest = ruleFilterStore.openCursor()
+
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result
+        if (!cursor) return
+
+        const record = cursor.value
+        if (!Object.hasOwn(record, 'iconName')) {
+          const seed = defaultRuleFilterSeeds.find(
+            (item) => item.type === record.type && item.key === record.key,
+          )
+          cursor.update({ ...record, iconName: seed?.iconName ?? null })
+        }
+        cursor.continue()
+      }
+
+      for (const seed of defaultRuleFilterSeeds) {
+        const lookup = ruleFilterStore.index('key').get(seed.key)
+        lookup.onsuccess = () => {
+          if (lookup.result === undefined) ruleFilterStore.add(toRuleFilterRecord(seed))
+        }
+      }
+
+      if (event.oldVersion < 5) {
+        const objectiveRequest = ruleFilterStore.get(stableRuleFilterId('combat', 'objective'))
+        objectiveRequest.onsuccess = () => {
+          const objective = objectiveRequest.result
+          if (objective?.type === 'combat' && objective.key === 'objective' && objective.iconName === null) {
+            ruleFilterStore.put({ ...objective, iconName: 'in_range' })
+          }
+        }
+      }
+
+      for (const color of ['red', 'yellow', 'blue'] as const) {
+        const key = `${color}-command-list`
+        const lookup = ruleFilterStore.get(stableRuleFilterId('combat', key))
+        lookup.onsuccess = () => {
+          const record = lookup.result
+          if (record?.type === 'combat' && record.key === key && record.iconName === null) {
+            ruleFilterStore.put({ ...record, iconName: color })
+          }
+        }
       }
     }
   }

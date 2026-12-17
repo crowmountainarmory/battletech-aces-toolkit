@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="token-square1">
+            <path d="M80,5C88.279,5 95,11.721 95,20L95,80C95,88.279 88.279,95 80,95L20,95C11.721,95 5,88.279 5,80L5,20C5,11.721 11.721,5 20,5L80,5Z" style="fill:rgb(13,17,21);stroke:rgb(239,68,68);stroke-width:4px;" />
+            <path d="M79,12C83.967,12 88,16.033 88,21L88,79C88,83.967 83.967,88 79,88L21,88C16.033,88 12,83.967 12,79L12,21C12,16.033 16.033,12 21,12L79,12Z" style="fill:none;stroke:rgb(239,68,68);stroke-width:1.5px;stroke-dasharray:6,4;" />
+        </g>
+        <path d="M32,32L68,68M68,32L32,68" style="fill:none;fill-rule:nonzero;stroke:rgb(239,68,68);stroke-width:8px;stroke-linecap:round;" />
+    </svg>

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="token-circle2">
+            <circle cx="50" cy="50" r="45" style="fill:rgb(13,17,21);stroke:rgb(6,182,212);stroke-width:4px;" />
+            <circle cx="50" cy="50" r="38" style="fill:none;stroke:rgb(6,182,212);stroke-width:1.5px;stroke-dasharray:6,4;" />
+        </g>
+        <circle cx="50" cy="50" r="22" style="fill:none;stroke:rgb(6,182,212);stroke-width:4px;" />
+        <path d="M50,15L50,28M50,72L50,85M15,50L28,50M72,50L85,50" style="fill-rule:nonzero;stroke:rgb(6,182,212);stroke-width:4.5px;stroke-linecap:round;" />
+        <circle cx="50" cy="50" r="4" style="fill:rgb(6,182,212);" />
+    </svg>

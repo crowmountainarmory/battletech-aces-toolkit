@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="token-pentagon1">
+            <path d="M50,6L92,38L76,88L24,88L8,38L50,6Z" style="fill:rgb(13,17,21);fill-rule:nonzero;stroke:rgb(234,179,8);stroke-width:4px;stroke-linejoin:round;" />
+            <path d="M50,18L84,44L70,82L30,82L16,44L50,18Z" style="fill:none;fill-rule:nonzero;stroke:rgb(234,179,8);stroke-width:1.5px;stroke-linejoin:round;stroke-dasharray:6,4;" />
+        </g>
+        <g transform="matrix(1,0,0,1,50,68)">
+            <text x="-11.376px" y="0px" style="font-family:'Impact', sans-serif;font-stretch:condensed;font-size:44px;fill:rgb(234,179,8);">S</text>
+        </g>
+    </svg>

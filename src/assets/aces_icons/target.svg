@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" style="fill:rgb(20,6,6);stroke:rgb(239,68,68);stroke-width:4px;" />
+        <circle cx="50" cy="50" r="38" style="fill:none;stroke:rgb(239,68,68);stroke-opacity:0.6;stroke-width:1.5px;stroke-dasharray:6,4;" />
+        <circle cx="50" cy="50" r="20" style="fill:none;stroke:rgb(239,68,68);stroke-width:4px;" />
+        <path d="M50,12L50,28M50,72L50,88M12,50L28,50M72,50L88,50" style="fill-rule:nonzero;stroke:rgb(239,68,68);stroke-width:4px;stroke-linecap:round;" />
+        <circle cx="50" cy="50" r="4" style="fill:rgb(239,68,68);" />
+    </svg>

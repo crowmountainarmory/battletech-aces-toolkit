@@ -1,0 +1,26 @@
+export const acesIconNames = [
+  'blue',
+  'ground_move',
+  'in_range',
+  'jump_move',
+  'least',
+  'los',
+  'most',
+  'moved',
+  'no_los',
+  'none',
+  'not_moved',
+  'range',
+  'range_bracket',
+  'range_close',
+  'range_long',
+  'range_medium',
+  'range_short',
+  'red',
+  'sprint_move',
+  'standstill_move',
+  'target',
+  'yellow',
+] as const
+
+export type AcesIconName = (typeof acesIconNames)[number]

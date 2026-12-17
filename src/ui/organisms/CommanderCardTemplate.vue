@@ -45,13 +45,13 @@ const emit = defineEmits<{
 
         <div class="relative z-10 mt-3 grid grid-cols-3 gap-2.5">
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="Red" :items="mode.redTargetFilters" />
+            <RuleListField label="Red" :items="mode.redTargetFilters" rule-filters />
           </div>
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="Yellow" :items="mode.yellowTargetFilters" />
+            <RuleListField label="Yellow" :items="mode.yellowTargetFilters" rule-filters />
           </div>
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="Blue" :items="mode.blueTargetFilters" />
+            <RuleListField label="Blue" :items="mode.blueTargetFilters" rule-filters />
           </div>
         </div>
       </div>
@@ -76,13 +76,13 @@ const emit = defineEmits<{
 
         <div class="relative z-10 mt-3 grid grid-cols-3 gap-2.5">
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="Emplacements" :items="mode.emplacementTargetFilters" />
+            <RuleListField label="Emplacements" :items="mode.emplacementTargetFilters" rule-filters />
           </div>
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="Artillery" :items="mode.artilleryTargetFilters" />
+            <RuleListField label="Artillery" :items="mode.artilleryTargetFilters" rule-filters />
           </div>
           <div class="grid min-w-0 gap-1.5">
-            <RuleListField label="BSP Cards" :items="mode.bspCardTargetFilters" />
+            <RuleListField label="BSP Cards" :items="mode.bspCardTargetFilters" rule-filters />
           </div>
         </div>
 

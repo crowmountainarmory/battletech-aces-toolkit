@@ -1,34 +1,29 @@
 import type { RuleFilterDto, RuleFilterType } from '../dto/card'
 
-export type RuleFilterSeed = {
-  type: RuleFilterType
-  key: string
-  label: string
-  description: string | null
-}
+export type RuleFilterSeed = Pick<RuleFilterDto, 'type' | 'key' | 'label' | 'description' | 'iconName'>
 
 export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
-  { type: 'combat', key: 'lowest-tmm', label: 'Lowest TMM', description: null },
-  { type: 'combat', key: 'highest-tmm', label: 'Highest TMM', description: null },
-  { type: 'combat', key: 'lowest-armor', label: 'Lowest Armor', description: null },
-  { type: 'combat', key: 'highest-armor', label: 'Highest Armor', description: null },
-  { type: 'combat', key: 'lowest-armor-lost', label: 'Lowest Armor Lost', description: null },
-  { type: 'combat', key: 'highest-armor-lost', label: 'Highest Armor Lost', description: null },
-  { type: 'combat', key: 'lowest-structure', label: 'Lowest Structure', description: null },
-  { type: 'combat', key: 'highest-structure', label: 'Highest Structure', description: null },
-  { type: 'combat', key: 'lowest-pv', label: 'Lowest PV', description: null },
-  { type: 'combat', key: 'highest-pv', label: 'Highest PV', description: null },
-  { type: 'combat', key: 'highest-l-damage', label: 'Highest L Damage', description: null },
-  { type: 'combat', key: 'highest-m-damage', label: 'Highest M Damage', description: null },
-  { type: 'combat', key: 'highest-s-damage', label: 'Highest S Damage', description: null },
-  { type: 'combat', key: 'lowest-l-damage', label: 'Lowest L Damage', description: null },
-  { type: 'combat', key: 'lowest-m-damage', label: 'Lowest M Damage', description: null },
-  { type: 'combat', key: 'lowest-s-damage', label: 'Lowest S Damage', description: null },
-  { type: 'combat', key: 'objective', label: 'Objective', description: null },
-  { type: 'combat', key: 'yellow-command-list', label: 'Yellow Command List', description: null },
-  { type: 'combat', key: 'red-command-list', label: 'Red Command List', description: null },
-  { type: 'combat', key: 'blue-command-list', label: 'Blue Command List', description: null },
-  { type: 'combat', key: "hit-target's-rear", label: "Hit Target's Rear", description: null },
+  { type: 'combat', key: 'lowest-tmm', label: 'Lowest TMM', description: null, iconName: 'least' },
+  { type: 'combat', key: 'highest-tmm', label: 'Highest TMM', description: null, iconName: 'most' },
+  { type: 'combat', key: 'lowest-armor', label: 'Lowest Armor', description: null, iconName: 'least' },
+  { type: 'combat', key: 'highest-armor', label: 'Highest Armor', description: null, iconName: 'most' },
+  { type: 'combat', key: 'lowest-armor-lost', label: 'Lowest Armor Lost', description: null, iconName: 'least' },
+  { type: 'combat', key: 'highest-armor-lost', label: 'Highest Armor Lost', description: null, iconName: 'most' },
+  { type: 'combat', key: 'lowest-structure', label: 'Lowest Structure', description: null, iconName: 'least' },
+  { type: 'combat', key: 'highest-structure', label: 'Highest Structure', description: null, iconName: 'most' },
+  { type: 'combat', key: 'lowest-pv', label: 'Lowest PV', description: null, iconName: 'least' },
+  { type: 'combat', key: 'highest-pv', label: 'Highest PV', description: null, iconName: 'most' },
+  { type: 'combat', key: 'highest-l-damage', label: 'Highest L Damage', description: null, iconName: 'most' },
+  { type: 'combat', key: 'highest-m-damage', label: 'Highest M Damage', description: null, iconName: 'most' },
+  { type: 'combat', key: 'highest-s-damage', label: 'Highest S Damage', description: null, iconName: 'most' },
+  { type: 'combat', key: 'lowest-l-damage', label: 'Lowest L Damage', description: null, iconName: 'least' },
+  { type: 'combat', key: 'lowest-m-damage', label: 'Lowest M Damage', description: null, iconName: 'least' },
+  { type: 'combat', key: 'lowest-s-damage', label: 'Lowest S Damage', description: null, iconName: 'least' },
+  { type: 'combat', key: 'objective', label: 'Objective', description: null, iconName: 'in_range' },
+  { type: 'combat', key: 'yellow-command-list', label: 'Yellow Command List', description: null, iconName: 'yellow' },
+  { type: 'combat', key: 'red-command-list', label: 'Red Command List', description: null, iconName: 'red' },
+  { type: 'combat', key: 'blue-command-list', label: 'Blue Command List', description: null, iconName: 'blue' },
+  { type: 'combat', key: "hit-target's-rear", label: "Hit Target's Rear", description: null, iconName: null },
 ]
 
 export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
@@ -40,6 +35,7 @@ export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
     key: seed.key,
     label: seed.label,
     description: seed.description,
+    iconName: seed.iconName,
     createdAt: timestamp,
     updatedAt: timestamp,
   }

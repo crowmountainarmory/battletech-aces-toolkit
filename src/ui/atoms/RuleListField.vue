@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import RuleFilterItem from './RuleFilterItem.vue'
+import type { RuleListItem } from './ruleFilterIcons'
+
 defineProps<{
   label?: string
-  items?: string[]
+  items?: RuleListItem[]
+  ruleFilters?: boolean
 }>()
 
-function renderList(items?: string[]): string {
-  return items && items.length > 0 ? items.join(' • ') : '—'
-}
 </script>
 
 <template>
@@ -15,7 +16,12 @@ function renderList(items?: string[]): string {
       {{ label }}
     </p>
     <div class="break-words text-[0.68rem] leading-[1.45] text-violet-50">
-      {{ renderList(items) }}
+      <template v-if="items?.length">
+        <template v-for="(item, index) in items" :key="index">
+          <RuleFilterItem :item="item" :rule-filters="ruleFilters" />
+        </template>
+      </template>
+      <template v-else>—</template>
     </div>
   </div>
 </template>

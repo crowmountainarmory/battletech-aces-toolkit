@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="token-circle3">
+            <circle cx="50" cy="50" r="45" style="fill:rgb(13,17,21);stroke:rgb(168,85,247);stroke-width:4px;" />
+            <circle cx="50" cy="50" r="38" style="fill:none;stroke:rgb(168,85,247);stroke-width:1.5px;stroke-dasharray:6,4;" />
+        </g>
+        <g transform="matrix(1.4,0,0,1.4,-20,-21)">
+            <circle cx="50" cy="50" r="10" style="fill:none;stroke:rgb(168,85,247);stroke-width:4.5px;" />
+        </g>
+        <circle cx="50" cy="50" r="32" style="fill:none;stroke:rgb(168,85,247);stroke-width:2px;" />
+    </svg>

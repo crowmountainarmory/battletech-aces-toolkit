@@ -51,7 +51,7 @@ const filterGridClass = computed(() =>
               <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-500/80 px-1 text-[0.6rem] font-bold text-white">{{ movementTypeLabel(filter.movementType) }}</span>
             </div>
             <p v-if="filter.condition" class="m-0 text-[0.6rem] italic text-violet-200">{{ filter.condition }}</p>
-            <RuleListField :items="filter.actions" />
+            <RuleListField :items="filter.actions" rule-filters />
           </div>
         </div>
       </div>
@@ -75,7 +75,7 @@ const filterGridClass = computed(() =>
               <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-500/80 px-1 text-[0.6rem] font-bold text-white">{{ movementTypeLabel(filter.movementType) }}</span>
             </div>
             <p v-if="filter.condition" class="m-0 text-[0.6rem] italic text-violet-200">{{ filter.condition }}</p>
-            <RuleListField :items="filter.actions" />
+            <RuleListField :items="filter.actions" rule-filters />
           </div>
         </div>
       </div>
