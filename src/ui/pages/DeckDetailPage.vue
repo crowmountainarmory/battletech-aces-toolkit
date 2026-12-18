@@ -3,9 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { CommanderFilterField } from '../../application/commanderFilters'
+import { createDebouncedSave } from '../../application/debouncedSave'
 import type { CommanderCardDto, CommanderModeDto, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import { getOrCreateDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
+import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
 import { listAllRuleFilters } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
@@ -18,13 +20,22 @@ const mode = ref<CommanderModeDto | null>(null)
 const filters = ref<RuleFilterDto[]>([])
 const selectedFilterId = ref<string | null>(null)
 const isLoading = ref(true)
-const isSaving = ref(false)
 const loadError = ref('')
 const saveError = ref('')
 const actionError = ref('')
-let saveQueue = Promise.resolve()
 let saveRevision = 0
 let loadRevision = 0
+
+const saves = createDebouncedSave(
+  async ({ snapshot, revision }: { snapshot: DeckCommander; revision: number }) => {
+    console.log('Saving changes...')
+    await saveDeckCommander(snapshot)
+    if (revision === saveRevision) saveError.value = ''
+  },
+  (error) => {
+    saveError.value = error instanceof Error ? error.message : 'Unable to save the commander card.'
+  },
+)
 
 const deckId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const selectedFilter = computed(() =>
@@ -38,7 +49,7 @@ async function loadDeck(id: string): Promise<void> {
   actionError.value = ''
   selectedFilterId.value = null
   try {
-    await saveQueue
+    await saves.flush()
     const loadedDeck = id ? await openDeck(id) : null
     if (!loadedDeck) throw new Error('Deck not found.')
     const [card, availableFilters] = await Promise.all([
@@ -78,20 +89,17 @@ function saveChanges(): void {
       artilleryTargetFilters: [...currentMode.artilleryTargetFilters],
       bspCardTargetFilters: [...currentMode.bspCardTargetFilters],
       strategyDecisions: [...currentMode.strategyDecisions],
+      inlineText: currentMode.inlineText && {
+        orders: currentMode.inlineText.orders?.map((segment) => ({ ...segment })),
+        supportOrders: currentMode.inlineText.supportOrders?.map((segment) => ({ ...segment })),
+        strategyDecisions: currentMode.inlineText.strategyDecisions?.map(
+          (segments) => segments?.map((segment) => ({ ...segment })) ?? null,
+        ),
+      },
     },
   }
   const revision = ++saveRevision
-  isSaving.value = true
-  saveQueue = saveQueue.then(async () => {
-    try {
-      await saveDeckCommander(snapshot)
-      if (revision === saveRevision) saveError.value = ''
-    } catch (error) {
-      saveError.value = error instanceof Error ? error.message : 'Unable to save the commander card.'
-    } finally {
-      if (revision === saveRevision) isSaving.value = false
-    }
-  })
+  saves.schedule({ snapshot, revision })
 }
 
 function updateCommander(patch: Partial<CommanderCardDto>): void {
@@ -144,6 +152,21 @@ function dropFilter(field: CommanderFilterField, index: number, data: string): v
   moveFilter(drag.field, drag.index, field, index)
 }
 
+function dropFilterOnPalette(data: string): void {
+  if (!mode.value) return
+  const drag = parseFilterDrag(data)
+  if (!drag) {
+    actionError.value = 'The dragged filter could not be recognized.'
+    return
+  }
+  if (drag.kind === 'library') return
+  if (mode.value[drag.field][drag.index] !== drag.value) {
+    actionError.value = 'The dragged filter changed. Try again.'
+    return
+  }
+  removeFilter(drag.field, drag.index)
+}
+
 function moveFilter(source: CommanderFilterField, sourceIndex: number, target: CommanderFilterField, targetIndex: number): void {
   if (!mode.value) return
   try {
@@ -168,16 +191,12 @@ function removeFilter(field: CommanderFilterField, index: number): void {
 watch(deckId, (id) => { void loadDeck(id) }, { immediate: true })
 
 async function allowNavigation(): Promise<boolean> {
-  let pending: Promise<void>
-  do {
-    pending = saveQueue
-    await pending
-  } while (pending !== saveQueue)
+  await saves.flush()
   return !saveError.value
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (isSaving.value || saveError.value) event.preventDefault()
+  if (saves.hasPending() || saveError.value) event.preventDefault()
 }
 
 onBeforeRouteLeave(allowNavigation)
@@ -201,15 +220,16 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
       <p v-if="isLoading" class="text-slate-300">Loading deck...</p>
       <p v-else-if="loadError" role="alert" class="text-red-300">{{ loadError }}</p>
       <template v-else-if="commander && mode">
-        <p v-if="isSaving" role="status" class="text-sm text-slate-300">Saving changes...</p>
-        <div v-if="saveError" role="alert" class="mb-4 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-200">
-          Could not save changes: {{ saveError }}
-          <button type="button" class="ml-2 underline" @click="saveChanges">Retry saving</button>
+        <div v-if="saveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
+          <div v-if="saveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
+            Could not save changes: {{ saveError }}
+            <button type="button" class="ml-2 underline" @click="saveChanges">Retry saving</button>
+          </div>
+          <p v-if="actionError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">{{ actionError }}</p>
         </div>
-        <p v-if="actionError" role="alert" class="text-sm text-red-300">{{ actionError }}</p>
 
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <FilterPalette :filters="filters" :selected-id="selectedFilterId" @select="selectedFilterId = selectedFilterId === $event ? null : $event" />
+          <FilterPalette :filters="filters" :selected-id="selectedFilterId" @select="selectedFilterId = selectedFilterId === $event ? null : $event" @drop="dropFilterOnPalette" />
           <CommanderCardTemplate
             :commander="commander"
             :mode="mode"
@@ -221,6 +241,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             @remove="removeFilter"
             @move="(field, source, target) => moveFilter(field, source, field, target)"
             @add-selected="selectedFilter && addFilter($event, selectedFilter)"
+            @error="actionError = $event"
           />
         </div>
       </template>

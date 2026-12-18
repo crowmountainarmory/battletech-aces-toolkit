@@ -8,17 +8,19 @@ import { createServer } from 'vite'
 let server
 let CommanderCardTemplate
 let CommanderFilterZone
+let FilterPalette
 let InlineTextList
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   ;({ default: CommanderCardTemplate } = await server.ssrLoadModule('/src/ui/organisms/CommanderCardTemplate.vue'))
   ;({ default: CommanderFilterZone } = await server.ssrLoadModule('/src/ui/atoms/CommanderFilterZone.vue'))
+  ;({ default: FilterPalette } = await server.ssrLoadModule('/src/ui/organisms/FilterPalette.vue'))
   ;({ default: InlineTextList } = await server.ssrLoadModule('/src/ui/atoms/InlineTextList.vue'))
 })
 
 test('strategy decision additions are disabled at the limit without hiding legacy entries', async () => {
-  const render = items => renderToString(createSSRApp(InlineTextList, { label: 'Strategy decisions', items, maxItems: 4 }))
+  const render = items => renderToString(createSSRApp(InlineTextList, { label: 'Strategy decisions', items, maxItems: 4, resolveFilter() {} }))
   const available = await render(['one', 'two', 'three'])
   const full = await render(['one', 'two', 'three', 'four'])
   const legacy = await render(['one', 'two', 'three', 'four', 'five'])
@@ -59,11 +61,11 @@ test('both card faces group name and faction alongside the commander mode', asyn
   assert.equal([...html.matchAll(groupedFields)].length, 2)
 })
 
-test('front orders wrap in a textarea while support orders remain a single input', async () => {
+test('orders and support orders use editable multiline fields', async () => {
   const html = await renderToString(createSSRApp(CommanderCardTemplate, cardProps()))
 
-  assert.match(html, /<textarea[^>]*aria-label="Orders"[^>]*>Advance, Engage, carefully<\/textarea>/)
-  assert.match(html, /aria-label="Support orders"[^>]*value="Air Support, Medevac"|value="Air Support, Medevac"[^>]*aria-label="Support orders"/)
+  assert.match(html, /role="textbox"[^>]*aria-label="Orders"[^>]*aria-multiline="true"[^>]*contenteditable="true"/)
+  assert.match(html, /role="textbox"[^>]*aria-label="Support orders"[^>]*aria-multiline="true"[^>]*contenteditable="true"/)
   assert.doesNotMatch(html, /aria-label="Add Orders item"/)
   assert.doesNotMatch(html, /aria-label="Add Support orders item"/)
   assert.doesNotMatch(html, /<h3[^>]*>Front<\/h3>/)
@@ -91,6 +93,59 @@ test('filter zone headers accept slot content and retain a text fallback', async
   assert.match(fallback, /<h4[^>]*>Red<\/h4>/)
   assert.match(custom, /<h4[^>]*><span>Custom header<\/span><\/h4>/)
   assert.match(custom, /aria-label="Red filters"/)
+})
+
+test('filter additions remain available for five entries and stop at six', async () => {
+  const props = { label: 'Red', field: 'redTargetFilters', filters: [], selectedFilter: { id: 'test', label: 'Test', iconName: null } }
+  const render = items => renderToString(createSSRApp(CommanderFilterZone, { ...props, items }))
+  const five = await render(['a', 'b', 'c', 'd', 'e'])
+  const six = await render(['a', 'b', 'c', 'd', 'e', 'f'])
+  const disabledAdd = /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Red")[^>]*>/
+  assert.doesNotMatch(five, disabledAdd)
+  assert.match(six, disabledAdd)
+  assert.match(six, /Maximum of six filters/)
+})
+
+test('filter palette accepts filter drags and forwards their payload', async () => {
+  const emitted = []
+  let palette
+  await renderToString(createSSRApp({
+    setup() {
+      palette = FilterPalette.setup(
+        { filters: [], selectedId: null },
+        { emit: (...args) => emitted.push(args), expose() {} },
+      )
+      return () => h('div')
+    },
+  }))
+
+  let prevented = false
+  palette.allowDrop({ dataTransfer: { types: ['text/plain'] }, preventDefault: () => { prevented = true } })
+  assert.equal(prevented, false)
+  palette.allowDrop({ dataTransfer: { types: ['application/x-aces-rule-filter'] }, preventDefault: () => { prevented = true } })
+  assert.equal(prevented, true)
+  const data = '{"kind":"card","field":"redTargetFilters","index":0,"value":"a"}'
+  palette.drop({ dataTransfer: { getData: type => type === 'application/x-aces-rule-filter' ? data : '' } })
+  palette.drop({ dataTransfer: { getData: () => '' } })
+  assert.deepEqual(emitted, [['drop', data]])
+})
+
+test('removing a strategy decision keeps the remaining inline filters aligned', async () => {
+  const first = [{ type: 'filter', filterId: 'a', label: 'A', iconName: null }]
+  const third = [{ type: 'filter', filterId: 'c', label: 'C', iconName: null }]
+  const emitted = []
+  let list
+  await renderToString(createSSRApp({
+    setup() {
+      list = InlineTextList.setup(
+        { label: 'Strategy decisions', items: ['A', 'B', 'C'], segments: [first, null, third], resolveFilter() {} },
+        { emit: (...args) => emitted.push(args), expose() {} },
+      )
+      return () => h('div')
+    },
+  }))
+  list.removeItem(1)
+  assert.deepEqual(emitted, [['update', ['A', 'C'], [first, third]]])
 })
 
 test('front filter headers show labeled color icons and back headers retain text', async () => {

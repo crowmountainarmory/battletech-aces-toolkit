@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { maxCommanderGroupFilters } from '../../application/commanderFilters'
+import { resolveInlineFilter } from '../../application/inlineText'
 import blueIcon from '../../assets/aces_icons/blue.svg'
 import redIcon from '../../assets/aces_icons/red.svg'
 import yellowIcon from '../../assets/aces_icons/yellow.svg'
-import type { CommanderCardDto, CommanderModeDto, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { CommanderCardDto, CommanderModeDto, InlineTextSegment, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
+import InlineFilterText from '../atoms/InlineFilterText.vue'
 import InlineTextList from '../atoms/InlineTextList.vue'
 
-defineProps<{
+const props = defineProps<{
   commander: CommanderCardDto
   mode: CommanderModeDto
   filters: RuleFilterDto[]
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   remove: [field: CommanderFilterField, index: number]
   move: [field: CommanderFilterField, sourceIndex: number, targetIndex: number]
   addSelected: [field: CommanderFilterField]
+  error: [message: string]
 }>()
 
 const sides: { name: string; fields: { label: string; field: CommanderFilterField; icon?: string }[] }[] = [
@@ -42,10 +45,19 @@ function inputValue(event: Event): string {
   return event.target.value
 }
 
-function updateOrders(side: string, event: Event): void {
-  const value = inputValue(event)
-  const orders = value ? [value] : []
-  emit('updateMode', side === 'Front' ? { orders } : { supportOrders: orders })
+function updateOrders(field: 'orders' | 'supportOrders', text: string, segments: InlineTextSegment[]): void {
+  emit('updateMode', {
+    [field]: text ? [text] : [],
+    inlineText: { ...props.mode.inlineText, [field]: segments },
+  })
+}
+
+function resolveFilter(data: string): InlineTextSegment {
+  return resolveInlineFilter(data, props.mode, props.filters)
+}
+
+function updateStrategyDecisions(items: string[], segments: (InlineTextSegment[] | null)[]): void {
+  emit('updateMode', { strategyDecisions: items, inlineText: { ...props.mode.inlineText, strategyDecisions: segments } })
 }
 </script>
 
@@ -60,16 +72,16 @@ function updateOrders(side: string, event: Event): void {
     <div class="commander-card-content">
       <div class="flex gap-2">
         <div class="min-w-0 flex-1">
-          <label class="block">
+          <label class="block text-2xl font-bold">
             <span class="sr-only">Commander name</span>
-            <input :value="commander.name" class="w-full rounded border border-transparent bg-transparent text-lg font-bold hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { name: inputValue($event) })" />
+            <input :value="commander.name" class="w-full rounded border border-transparent bg-transparent font-bold hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { name: inputValue($event) })" />
           </label>
-          <label class="mt-1 block">
+          <label class="mt-1 block text-[0.825rem] leading-4">
             <span class="sr-only">Commander faction</span>
-            <input :value="commander.faction" class="w-full rounded border border-transparent bg-transparent text-xs uppercase tracking-wider text-slate-300 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { faction: inputValue($event) })" />
+            <input :value="commander.faction" class="w-full rounded border border-transparent bg-transparent uppercase tracking-wider text-slate-300 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { faction: inputValue($event) })" />
           </label>
         </div>
-        <label class="relative w-14 shrink-0">
+        <label class="relative w-14 shrink-0 text-3xl font-bold">
           <span class="sr-only">Commander mode</span>
           <input :value="mode.mode" maxlength="1" class="absolute inset-0 h-full w-full rounded-full border border-violet-300/30 bg-violet-500/80 text-center font-bold focus:outline focus:outline-violet-300" @input="emit('updateMode', { mode: inputValue($event) })" />
         </label>
@@ -86,26 +98,33 @@ function updateOrders(side: string, event: Event): void {
         </template>
         <label class="min-w-0 flex-1 gap-1" :class="side.name === 'Front' ? 'flex min-h-0 flex-col' : 'grid self-start'">
           <span class="text-[1rem] font-semibold uppercase tracking-wider text-violet-200">{{ side.name === 'Front' ? 'Orders' : 'Support orders' }}</span>
-          <textarea
+          <InlineFilterText
             v-if="side.name === 'Front'"
-            aria-label="Orders"
-            :value="mode.orders.join(', ')"
-            rows="1"
-            class="min-h-0 min-w-0 w-full flex-1 resize-none rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
-            @input="updateOrders(side.name, $event)"
+            label="Orders"
+            :text="mode.orders.join(', ')"
+            :segments="mode.inlineText?.orders"
+            :resolve-filter="resolveFilter"
+            multiline
+            class="min-h-0 min-w-0 w-full flex-1 text-xs"
+            @update="(text, segments) => updateOrders('orders', text, segments)"
+            @error="emit('error', $event)"
           />
-          <input
+          <InlineFilterText
             v-else
-            aria-label="Support orders"
-            :value="mode.supportOrders.join(', ')"
-            class="min-w-0 w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
-            @input="updateOrders(side.name, $event)"
+            label="Support orders"
+            :text="mode.supportOrders.join(', ')"
+            :segments="mode.inlineText?.supportOrders"
+            :resolve-filter="resolveFilter"
+            multiline
+            class="h-[2.5rem] min-w-0 w-full text-xs"
+            @update="(text, segments) => updateOrders('supportOrders', text, segments)"
+            @error="emit('error', $event)"
           />
         </label>
       </div>
 
       <div class="grid grid-cols-3 gap-1" :class="side.name === 'Front' ? 'mt-auto pt-4' : 'mt-4 flex-1'">
-        <!-- Reserve the front header, five tiles, their gaps, and zone padding. -->
+        <!-- Reserve the front header, six tiles, their gaps, and zone padding. -->
         <CommanderFilterZone
           v-for="group in side.fields"
           :key="group.field"
@@ -114,7 +133,7 @@ function updateOrders(side: string, event: Event): void {
           :items="mode[group.field]"
           :filters="filters"
           :selected-filter="selectedFilter"
-          :class="{ 'min-h-[10.875rem]': side.name === 'Front' }"
+          :class="{ 'min-h-[12.625rem]': side.name === 'Front' }"
           @drop="(field, index, data) => emit('drop', field, index, data)"
           @remove="(field, index) => emit('remove', field, index)"
           @move="(field, source, target) => emit('move', field, source, target)"
@@ -127,7 +146,7 @@ function updateOrders(side: string, event: Event): void {
       </div>
 
       <div v-if="side.name === 'Back'" class="mt-4">
-        <InlineTextList label="Strategy decisions" :items="mode.strategyDecisions" :max-items="4" @update="emit('updateMode', { strategyDecisions: $event })" />
+        <InlineTextList label="Strategy decisions" :items="mode.strategyDecisions" :segments="mode.inlineText?.strategyDecisions" :resolve-filter="resolveFilter" :max-items="4" @update="updateStrategyDecisions" @error="emit('error', $event)" />
       </div>
     </div>
   </article>

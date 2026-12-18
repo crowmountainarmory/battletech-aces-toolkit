@@ -6,10 +6,14 @@ let server
 let moveCommanderFilter
 let parseFilterDrag
 let insertCommanderFilter
+let effectiveInlineText
+let inlineTextValue
+let resolveInlineFilter
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   ;({ moveCommanderFilter, parseFilterDrag, insertCommanderFilter } = await server.ssrLoadModule('/src/application/commanderFilters.ts'))
+  ;({ effectiveInlineText, inlineTextValue, resolveInlineFilter } = await server.ssrLoadModule('/src/application/inlineText.ts'))
 })
 
 after(async () => {
@@ -32,15 +36,15 @@ test('stale positions are rejected rather than removing another filter', () => {
   assert.throws(() => moveCommanderFilter(mode, 'redTargetFilters', 0, 'blueTargetFilters', 2))
 })
 
-test('filter groups accept up to five entries and permit reordering a full or legacy overfull group', () => {
-  const mode = { redTargetFilters: ['a', 'b', 'c', 'd'], blueTargetFilters: ['e', 'f', 'g', 'h', 'i'] }
-  const full = insertCommanderFilter(mode, 'redTargetFilters', 4, 'j')
-  assert.deepEqual(full.redTargetFilters, ['a', 'b', 'c', 'd', 'j'])
-  assert.throws(() => insertCommanderFilter(full, 'redTargetFilters', 0, 'k'), /five/i)
-  assert.throws(() => moveCommanderFilter(full, 'redTargetFilters', 0, 'blueTargetFilters', 0), /five/i)
-  assert.deepEqual(moveCommanderFilter(full, 'redTargetFilters', 0, 'redTargetFilters', 5).redTargetFilters, ['b', 'c', 'd', 'j', 'a'])
-  const legacy = { redTargetFilters: ['a', 'b', 'c', 'd', 'e', 'f'], blueTargetFilters: [] }
-  assert.deepEqual(moveCommanderFilter(legacy, 'redTargetFilters', 0, 'redTargetFilters', 6).redTargetFilters, ['b', 'c', 'd', 'e', 'f', 'a'])
+test('filter groups accept up to six entries and permit reordering a full or legacy overfull group', () => {
+  const mode = { redTargetFilters: ['a', 'b', 'c', 'd', 'e'], blueTargetFilters: ['f', 'g', 'h', 'i', 'j', 'k'] }
+  const full = insertCommanderFilter(mode, 'redTargetFilters', 5, 'l')
+  assert.deepEqual(full.redTargetFilters, ['a', 'b', 'c', 'd', 'e', 'l'])
+  assert.throws(() => insertCommanderFilter(full, 'redTargetFilters', 0, 'm'), /six/i)
+  assert.throws(() => moveCommanderFilter(full, 'redTargetFilters', 0, 'blueTargetFilters', 0), /six/i)
+  assert.deepEqual(moveCommanderFilter(full, 'redTargetFilters', 0, 'redTargetFilters', 6).redTargetFilters, ['b', 'c', 'd', 'e', 'l', 'a'])
+  const legacy = { redTargetFilters: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], blueTargetFilters: [] }
+  assert.deepEqual(moveCommanderFilter(legacy, 'redTargetFilters', 0, 'redTargetFilters', 7).redTargetFilters, ['b', 'c', 'd', 'e', 'f', 'g', 'a'])
   assert.deepEqual(moveCommanderFilter(legacy, 'redTargetFilters', 0, 'blueTargetFilters', 0).blueTargetFilters, ['a'])
 })
 
@@ -53,4 +57,28 @@ test('drag payloads accept only recognized library items and card locations', ()
   assert.equal(parseFilterDrag('{"kind":"card","field":"orders","index":0,"value":"x"}'), null)
   assert.equal(parseFilterDrag('{"kind":"card","field":"redTargetFilters","index":-1,"value":"x"}'), null)
   assert.equal(parseFilterDrag('not-json'), null)
+})
+
+test('inline filters resolve library and card drags without changing the source group', () => {
+  const filters = [{ id: 'armor', label: 'Highest Armor Lost', iconName: 'most' }]
+  const mode = { redTargetFilters: ['Highest Armor Lost', 'armor'] }
+  const expected = { type: 'filter', filterId: 'armor', label: 'Highest Armor Lost', iconName: 'most' }
+  assert.deepEqual(resolveInlineFilter('{"kind":"library","filterId":"armor"}', mode, filters), expected)
+  assert.deepEqual(resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"Highest Armor Lost"}', mode, filters), expected)
+  assert.deepEqual(mode.redTargetFilters, ['Highest Armor Lost', 'armor'])
+  assert.deepEqual(
+    resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"Unknown legacy filter"}', { redTargetFilters: ['Unknown legacy filter'] }, filters),
+    { type: 'filter', filterId: null, label: 'Unknown legacy filter', iconName: null },
+  )
+  assert.throws(() => resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"stale"}', mode, filters), /changed/)
+  assert.throws(() => resolveInlineFilter('{"kind":"library","filterId":"missing"}', mode, filters), /no longer available/)
+  assert.throws(() => resolveInlineFilter('invalid', mode, filters), /recognized/)
+})
+
+test('inline text keeps a plain-text fallback and ignores stale rich content', () => {
+  const segments = [{ type: 'text', text: 'Target ' }, { type: 'filter', filterId: 'armor', label: 'Highest Armor Lost', iconName: 'most' }]
+  assert.equal(inlineTextValue(segments), 'Target Highest Armor Lost')
+  assert.deepEqual(effectiveInlineText('Target Highest Armor Lost', segments), segments)
+  assert.deepEqual(effectiveInlineText('Edited elsewhere', segments), [{ type: 'text', text: 'Edited elsewhere' }])
+  assert.deepEqual(effectiveInlineText('Existing text'), [{ type: 'text', text: 'Existing text' }])
 })

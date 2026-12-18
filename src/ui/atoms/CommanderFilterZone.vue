@@ -29,7 +29,7 @@ function displayItem(value: string): string | RuleFilterDto {
 function startDragging(event: DragEvent, index: number, value: string): void {
   const payload: FilterDrag = { kind: 'card', field: props.field, index, value }
   event.dataTransfer?.setData(filterDragType, JSON.stringify(payload))
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove'
 }
 
 function drop(event: DragEvent, index: number): void {
@@ -66,7 +66,7 @@ function positionControls(event: Event, index: number): void {
         :class="{ 'absolute right-0': $slots.header }"
         :aria-label="`Add selected filter to ${label}`"
         :disabled="items.length >= maxCommanderGroupFilters"
-        :title="items.length >= maxCommanderGroupFilters ? 'Maximum of five filters' : undefined"
+        :title="items.length >= maxCommanderGroupFilters ? 'Maximum of six filters' : undefined"
         @click="emit('addSelected', field)"
       >+</button>
     </div>

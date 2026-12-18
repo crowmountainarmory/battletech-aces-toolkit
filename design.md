@@ -12,11 +12,15 @@ Guidelines for how UI/UX should be designed and built across the BattleTech Aces
 ## 2. Inline Editing Principle
 The core UI design principle is **inline interaction** — users view and edit content in place, without navigating to separate forms or screens.
 
-The commander workspace shows both card faces alongside the compact filter library. Each face groups the commander name and faction beside a full-height mode field, and has three filter columns and a single orders field. Filters can be dragged between the library and card groups or added using the keyboard, and can be reordered or removed in place.
+The commander workspace shows both card faces alongside the compact filter library. Each face groups the commander name and faction beside a full-height mode field, and has three filter columns and a single wrapping orders field. Filters can be dragged between the library and card groups or added using the keyboard, and can be reordered or removed in place. Dragging a card filter back to the library removes it from the card.
+
+Dragging a filter into Orders, Support Orders, or a Strategy Decision inserts an inline icon and label at the drop position. Card-group filters are copied, not removed; inline text and its filter references are saved with a plain-text fallback for older records.
+
+Save activity is logged for debugging, and errors appear without shifting the workspace.
 
 Filter zones accept custom header content with a text fallback. The front color groups use labeled color badges as their headers.
 
-Commander faces retain a 2.5:3.5 aspect ratio and scale their contents to fit. Filter tiles have a fixed height; front groups reserve room for five filters, groups accept up to five filters, and strategy decisions are limited to four. Existing over-limit entries remain accessible through card scrolling for editing or removal.
+Commander faces retain a 2.5:3.5 aspect ratio and scale their contents to fit. Filter tiles have a fixed height; front groups reserve room for six filters, groups accept up to six filters, and strategy decisions are limited to four. Existing over-limit entries remain accessible through card scrolling for editing or removal.
 
 The front face places a vertically expanding, wrapping Orders field beside a commander photo that occupies half the card's content width and expands vertically into the available space. When no photo is supplied, a non-interactive placeholder indicates where one will appear.
 

@@ -16,7 +16,7 @@ export type FilterDrag =
   | { kind: 'card'; field: CommanderFilterField; index: number; value: string }
 
 export const filterDragType = 'application/x-aces-rule-filter'
-export const maxCommanderGroupFilters = 5
+export const maxCommanderGroupFilters = 6
 
 export function insertCommanderFilter(
   mode: CommanderModeDto,
@@ -29,7 +29,7 @@ export function insertCommanderFilter(
     throw new Error('The filter position changed. Try again.')
   }
   if (items.length >= maxCommanderGroupFilters) {
-    throw new Error('A filter group can contain at most five filters.')
+    throw new Error('A filter group can contain at most six filters.')
   }
   const updated = [...items]
   updated.splice(index, 0, value)

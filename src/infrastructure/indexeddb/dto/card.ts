@@ -39,6 +39,16 @@ export interface CommanderCardDto extends BaseCardDto {
   faction: string
 }
 
+export type InlineTextSegment =
+  | { type: 'text'; text: string }
+  | { type: 'filter'; filterId: string | null; label: string; iconName: AcesIconName | null }
+
+export interface CommanderInlineText {
+  orders?: InlineTextSegment[]
+  supportOrders?: InlineTextSegment[]
+  strategyDecisions?: (InlineTextSegment[] | null)[]
+}
+
 export interface CommanderModeDto {
   id: Uuid
   commanderCardId: Uuid
@@ -52,6 +62,7 @@ export interface CommanderModeDto {
   artilleryTargetFilters: string[]
   bspCardTargetFilters: string[]
   strategyDecisions: string[]
+  inlineText?: CommanderInlineText
   createdAt: string
   updatedAt: string
 }
