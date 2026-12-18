@@ -22,7 +22,9 @@ Filter zones accept custom header content with a text fallback. The front color 
 
 Commander faces retain a 2.5:3.5 aspect ratio and scale their contents to fit. Filter tiles have a fixed height; front groups reserve room for six filters, groups accept up to six filters, and strategy decisions are limited to four. Existing over-limit entries remain accessible through card scrolling for editing or removal.
 
-The front face places a vertically expanding, wrapping Orders field beside a commander photo that occupies half the card's content width and expands vertically into the available space. When no photo is supplied, a non-interactive placeholder indicates where one will appear.
+The front face places a vertically expanding, wrapping Orders field beside a commander photo that occupies half the card's content width and expands vertically into the available space. Clicking the photo or its placeholder opens an accessible chooser for bundled portraits grouped by gender or locally uploaded portraits. In the crop preview, drag to pan and scroll to zoom; arrow keys pan and + / - zoom. Uploads can be reused by other commanders. The image fills the available area without distortion; changing its proportions can clip additional edges.
+
+Uploads never leave the browser. The original image and the commander's crop are saved locally; clearing site data removes uploaded images. JPEG, PNG, and WebP files up to 20 MB and 40 megapixels are supported.
 
 Other interactive zones may use two modes:
 

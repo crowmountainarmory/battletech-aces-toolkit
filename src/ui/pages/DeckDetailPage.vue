@@ -4,14 +4,18 @@ import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'v
 import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { createDebouncedSave } from '../../application/debouncedSave'
-import type { CommanderCardDto, CommanderModeDto, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import { bundledPortraits } from '../../application/portraits'
+import type { CommanderCardDto, CommanderModeDto, CommanderPortrait, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
+import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
 import { getOrCreateDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
 import { listAllRuleFilters } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
+import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
 import FilterPalette from '../organisms/FilterPalette.vue'
+import PortraitDialog from '../organisms/PortraitDialog.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
@@ -25,11 +29,18 @@ const saveError = ref('')
 const actionError = ref('')
 let saveRevision = 0
 let loadRevision = 0
+const pendingPortraits = new Map<string, UploadedPortrait>()
+const portraitSrc = ref('')
+const portraitDialog = ref(false)
+const portraitDialogLoading = ref(false)
+const portraitAspect = ref(1)
+const portraitUploads = ref<UploadedPortrait[]>([])
 
 const saves = createDebouncedSave(
-  async ({ snapshot, revision }: { snapshot: DeckCommander; revision: number }) => {
+  async ({ snapshot, revision, portraits }: { snapshot: DeckCommander; revision: number; portraits: UploadedPortrait[] }) => {
     console.log('Saving changes...')
-    await saveDeckCommander(snapshot)
+    await saveDeckCommander(snapshot, portraits)
+    for (const portrait of portraits) pendingPortraits.delete(portrait.id)
     if (revision === saveRevision) saveError.value = ''
   },
   (error) => {
@@ -48,6 +59,7 @@ async function loadDeck(id: string): Promise<void> {
   loadError.value = ''
   actionError.value = ''
   selectedFilterId.value = null
+  portraitDialog.value = false
   try {
     await saves.flush()
     const loadedDeck = id ? await openDeck(id) : null
@@ -77,7 +89,13 @@ function saveChanges(): void {
   if (!commander.value || !mode.value) return
   const currentMode = mode.value
   const snapshot = {
-    commander: { ...commander.value },
+    commander: {
+      ...commander.value,
+      portrait: commander.value.portrait && {
+        ...commander.value.portrait,
+        crop: commander.value.portrait.crop && { ...commander.value.portrait.crop },
+      },
+    },
     mode: {
       ...currentMode,
       orders: [...currentMode.orders],
@@ -99,13 +117,68 @@ function saveChanges(): void {
     },
   }
   const revision = ++saveRevision
-  saves.schedule({ snapshot, revision })
+  saves.schedule({ snapshot, revision, portraits: [...pendingPortraits.values()] })
 }
 
 function updateCommander(patch: Partial<CommanderCardDto>): void {
   if (!commander.value) return
   commander.value = { ...commander.value, ...patch }
   saveChanges()
+}
+
+watch(
+  [() => commander.value?.portrait?.source, () => commander.value?.portrait?.id],
+  async ([source, id], _, onCleanup) => {
+    let active = true
+    let objectUrl = ''
+    onCleanup(() => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    })
+    portraitSrc.value = ''
+    if (!source || !id) return
+    try {
+      if (source === 'bundled') {
+        const portrait = bundledPortraits.find((item) => item.id === id)
+        if (!portrait) throw new Error('The selected bundled portrait is unavailable.')
+        portraitSrc.value = portrait.url
+      } else {
+        const portrait = pendingPortraits.get(id) ?? await getUploadedPortrait(id)
+        if (!active) return
+        if (!portrait) throw new Error('The selected uploaded portrait is missing from this browser.')
+        objectUrl = URL.createObjectURL(portrait.image)
+        portraitSrc.value = objectUrl
+      }
+    } catch (error) {
+      if (active) actionError.value = error instanceof Error ? error.message : 'Unable to load the portrait.'
+    }
+  },
+  { immediate: true },
+)
+
+async function openPortraitDialog(aspect: number): Promise<void> {
+  if (portraitDialogLoading.value) return
+  const revision = loadRevision
+  portraitDialogLoading.value = true
+  try {
+    const uploads = await listUploadedPortraits()
+    if (revision !== loadRevision) return
+    portraitUploads.value = [...new Map([...uploads, ...pendingPortraits.values()].map((item) => [item.id, item])).values()]
+    portraitAspect.value = aspect
+    actionError.value = ''
+    portraitDialog.value = true
+  } catch (error) {
+    if (revision === loadRevision) actionError.value = error instanceof Error ? error.message : 'Unable to load portraits.'
+  } finally {
+    portraitDialogLoading.value = false
+  }
+}
+
+function selectPortrait(portrait: CommanderPortrait, upload?: UploadedPortrait): void {
+  if (upload) pendingPortraits.set(upload.id, upload)
+  updateCommander({ portrait })
+  portraitDialog.value = false
+  actionError.value = ''
 }
 
 function updateMode(patch: Partial<CommanderModeDto>): void {
@@ -235,6 +308,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             :mode="mode"
             :filters="filters"
             :selected-filter="selectedFilter"
+            :photo-src="portraitSrc || undefined"
             @update-commander="updateCommander"
             @update-mode="updateMode"
             @drop="dropFilter"
@@ -242,8 +316,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             @move="(field, source, target) => moveFilter(field, source, field, target)"
             @add-selected="selectedFilter && addFilter($event, selectedFilter)"
             @error="actionError = $event"
+            @choose-portrait="openPortraitDialog"
           />
         </div>
+        <PortraitDialog v-if="portraitDialog" :aspect="portraitAspect" :uploads="portraitUploads" @close="portraitDialog = false" @select="selectPortrait" />
       </template>
     </section>
   </main>

@@ -1,5 +1,6 @@
 import type { CommanderCardDto, CommanderModeDto } from '../dto/card'
 import type { DeckDto } from '../dto/deck'
+import type { UploadedPortrait } from '../dto/portrait'
 import { objectStoreNames, openToolkitDatabase } from '../database'
 
 export interface DeckCommander {
@@ -103,7 +104,7 @@ export async function getOrCreateDeckCommander(deckId: string): Promise<DeckComm
   }
 }
 
-export async function saveDeckCommander({ commander, mode }: DeckCommander): Promise<void> {
+export async function saveDeckCommander({ commander, mode }: DeckCommander, portraits: UploadedPortrait[] = []): Promise<void> {
   if (mode.commanderCardId !== commander.id) {
     throw new Error('Commander mode does not belong to this card.')
   }
@@ -111,14 +112,26 @@ export async function saveDeckCommander({ commander, mode }: DeckCommander): Pro
   const database = await openToolkitDatabase()
   try {
     const transaction = database.transaction(
-      [objectStoreNames.commanderCards, objectStoreNames.commanderModes],
+      [objectStoreNames.commanderCards, objectStoreNames.commanderModes, objectStoreNames.portraits],
       'readwrite',
     )
-    const finished = transactionToPromise(transaction)
-    const updatedAt = new Date().toISOString()
-    transaction.objectStore(objectStoreNames.commanderCards).put({ ...commander, updatedAt })
-    transaction.objectStore(objectStoreNames.commanderModes).put({ ...mode, updatedAt })
-    await finished
+    const finished = transactionToPromise(transaction).then(() => null, (error: unknown) => error)
+    try {
+      const updatedAt = new Date().toISOString()
+      transaction.objectStore(objectStoreNames.commanderCards).put({ ...commander, updatedAt })
+      transaction.objectStore(objectStoreNames.commanderModes).put({ ...mode, updatedAt })
+      for (const portrait of portraits) transaction.objectStore(objectStoreNames.portraits).put(portrait)
+      const error = await finished
+      if (error) throw error
+    } catch (error) {
+      try {
+        transaction.abort()
+      } catch (abortError) {
+        if (!(abortError instanceof DOMException) || abortError.name !== 'InvalidStateError') throw abortError
+      }
+      await finished
+      throw error
+    }
   } finally {
     database.close()
   }

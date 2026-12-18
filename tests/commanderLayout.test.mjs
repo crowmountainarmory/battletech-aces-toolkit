@@ -70,6 +70,7 @@ test('orders and support orders use editable multiline fields', async () => {
   assert.doesNotMatch(html, /aria-label="Add Support orders item"/)
   assert.doesNotMatch(html, /<h3[^>]*>Front<\/h3>/)
   assert.match(html, /aria-label="No commander photo"/)
+  assert.match(html, /<button[^>]*aria-label="Add commander portrait"/)
   for (const group of ['Red', 'Yellow', 'Blue', 'Emplacements', 'Artillery', 'BSP Cards']) {
     assert.match(html, new RegExp(`aria-label="${group} filters"`))
   }
@@ -82,6 +83,7 @@ test('a provided commander photo replaces the placeholder on the front', async (
   }))
   assert.match(html, /<img[^>]*src="data:image\/png;base64,abc"[^>]*alt="Commander portrait"/)
   assert.doesNotMatch(html, /aria-label="No commander photo"/)
+  assert.match(html, /aria-label="Change commander portrait"/)
 })
 
 test('filter zone headers accept slot content and retain a text fallback', async () => {

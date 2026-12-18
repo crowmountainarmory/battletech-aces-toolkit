@@ -37,6 +37,22 @@ export interface CommanderCardDto extends BaseCardDto {
   type: 'commander'
   name: string
   faction: string
+  portrait?: CommanderPortrait
+}
+
+export interface PortraitCrop {
+  x: number
+  y: number
+  width: number
+  height: number
+  imageWidth: number
+  imageHeight: number
+}
+
+export interface CommanderPortrait {
+  source: 'bundled' | 'uploaded'
+  id: string
+  crop?: PortraitCrop
 }
 
 export type InlineTextSegment =

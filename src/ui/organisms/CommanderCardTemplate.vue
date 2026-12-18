@@ -9,6 +9,7 @@ import type { CommanderCardDto, CommanderModeDto, InlineTextSegment, RuleFilterD
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 import InlineTextList from '../atoms/InlineTextList.vue'
+import PortraitImage from '../atoms/PortraitImage.vue'
 
 const props = defineProps<{
   commander: CommanderCardDto
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   move: [field: CommanderFilterField, sourceIndex: number, targetIndex: number]
   addSelected: [field: CommanderFilterField]
   error: [message: string]
+  choosePortrait: [aspect: number]
 }>()
 
 const sides: { name: string; fields: { label: string; field: CommanderFilterField; icon?: string }[] }[] = [
@@ -59,6 +61,17 @@ function resolveFilter(data: string): InlineTextSegment {
 function updateStrategyDecisions(items: string[], segments: (InlineTextSegment[] | null)[]): void {
   emit('updateMode', { strategyDecisions: items, inlineText: { ...props.mode.inlineText, strategyDecisions: segments } })
 }
+
+function choosePortrait(event: MouseEvent): void {
+  if (!(event.currentTarget instanceof HTMLElement)) throw new Error('Expected the portrait button.')
+  const bounds = event.currentTarget.getBoundingClientRect()
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    emit('error', 'The portrait area is not available.')
+    return
+  }
+  event.currentTarget.focus()
+  emit('choosePortrait', bounds.width / bounds.height)
+}
 </script>
 
 <template>
@@ -89,12 +102,12 @@ function updateStrategyDecisions(items: string[], segments: (InlineTextSegment[]
 
       <div class="mt-4" :class="{ 'flex flex-1 gap-3': side.name === 'Front' }">
         <template v-if="side.name === 'Front'">
-          <div class="relative w-1/2 shrink-0 overflow-hidden rounded bg-slate-500">
-            <img v-if="photoSrc" :src="photoSrc" alt="Commander portrait" class="absolute inset-0 h-full w-full object-cover" />
+          <button type="button" class="relative w-1/2 shrink-0 overflow-hidden rounded border-0 bg-slate-500 p-0 text-left focus-visible:outline focus-visible:outline-violet-300 cursor-pointer" :aria-label="photoSrc ? 'Change commander portrait' : 'Add commander portrait'" @click="choosePortrait">
+            <PortraitImage v-if="photoSrc" :src="photoSrc" :crop="commander.portrait?.crop" class="absolute inset-0" @error="emit('error', 'Unable to display the commander portrait.')" />
             <div v-else role="img" aria-label="No commander photo" class="absolute inset-0 grid place-items-center text-2xl text-slate-200">
               <span aria-hidden="true">+</span>
             </div>
-          </div>
+          </button>
         </template>
         <label class="min-w-0 flex-1 gap-1" :class="side.name === 'Front' ? 'flex min-h-0 flex-col' : 'grid self-start'">
           <span class="text-[1rem] font-semibold uppercase tracking-wider text-violet-200">{{ side.name === 'Front' ? 'Orders' : 'Support orders' }}</span>
