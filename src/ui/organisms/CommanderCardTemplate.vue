@@ -87,11 +87,11 @@ function choosePortrait(event: MouseEvent): void {
         <div class="min-w-0 flex-1">
           <label class="block text-2xl font-bold">
             <span class="sr-only">Commander name</span>
-            <input :value="commander.name" class="w-full rounded border border-transparent bg-transparent font-bold hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { name: inputValue($event) })" />
+            <input :value="commander.name" placeholder="Commander name" class="w-full rounded border border-transparent bg-transparent font-bold placeholder:text-slate-400 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { name: inputValue($event) })" />
           </label>
           <label class="mt-1 block text-[0.825rem] leading-4">
             <span class="sr-only">Commander faction</span>
-            <input :value="commander.faction" class="w-full rounded border border-transparent bg-transparent uppercase tracking-wider text-slate-300 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { faction: inputValue($event) })" />
+            <input :value="commander.faction" placeholder="Faction" class="w-full rounded border border-transparent bg-transparent uppercase tracking-wider text-slate-300 placeholder:text-slate-400 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" @input="emit('updateCommander', { faction: inputValue($event) })" />
           </label>
         </div>
         <label class="relative w-14 shrink-0 text-3xl font-bold">
@@ -114,6 +114,7 @@ function choosePortrait(event: MouseEvent): void {
           <InlineFilterText
             v-if="side.name === 'Front'"
             label="Orders"
+            placeholder="Add orders"
             :text="mode.orders.join(', ')"
             :segments="mode.inlineText?.orders"
             :resolve-filter="resolveFilter"
@@ -125,6 +126,7 @@ function choosePortrait(event: MouseEvent): void {
           <InlineFilterText
             v-else
             label="Support orders"
+            placeholder="Add support orders"
             :text="mode.supportOrders.join(', ')"
             :segments="mode.inlineText?.supportOrders"
             :resolve-filter="resolveFilter"
@@ -147,10 +149,10 @@ function choosePortrait(event: MouseEvent): void {
           :filters="filters"
           :selected-filter="selectedFilter"
           :class="{ 'min-h-[12.625rem]': side.name === 'Front' }"
-          @drop="(field, index, data) => emit('drop', field, index, data)"
-          @remove="(field, index) => emit('remove', field, index)"
-          @move="(field, source, target) => emit('move', field, source, target)"
-          @add-selected="emit('addSelected', $event)"
+          @drop="(_, index, data) => emit('drop', group.field, index, data)"
+          @remove="(_, index) => emit('remove', group.field, index)"
+          @move="(_, source, target) => emit('move', group.field, source, target)"
+          @add-selected="emit('addSelected', group.field)"
         >
           <template v-if="group.icon" #header>
             <img :src="group.icon" :alt="group.label" :title="group.label" class="mx-auto h-6 w-[3.75rem] max-w-full" />

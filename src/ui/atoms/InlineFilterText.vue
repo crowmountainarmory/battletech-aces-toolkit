@@ -10,6 +10,8 @@ const props = defineProps<{
   text: string
   segments?: InlineTextSegment[] | null
   multiline?: boolean
+  placeholder?: string
+  disabled?: boolean
   resolveFilter: (data: string) => InlineTextSegment
 }>()
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 const editor = ref<HTMLElement | null>(null)
 const tokens = new WeakMap<Node, InlineTextSegment>()
 const composing = ref(false)
+const isEmpty = ref(!props.text)
 
 function makeToken(segment: InlineTextSegment): HTMLElement {
   if (segment.type !== 'filter') throw new Error('Expected an inline filter.')
@@ -63,7 +66,9 @@ function readSegments(): InlineTextSegment[] {
       addText(node.textContent ?? '')
     } else if (node instanceof HTMLElement) {
       if (node.tagName === 'BR') {
-        if (node.nextSibling) addText('\n')
+        let next = node.nextSibling
+        while (next?.nodeType === Node.TEXT_NODE && !next.textContent) next = next.nextSibling
+        if (next) addText('\n')
       } else {
         const block = node !== root && (node.tagName === 'DIV' || node.tagName === 'P')
         if (block && node.previousSibling) addText('\n')
@@ -84,9 +89,11 @@ function renderSegments(segments: InlineTextSegment[]): void {
 }
 
 function update(): void {
-  if (composing.value) return
   const segments = readSegments()
-  emit('update', inlineTextValue(segments), segments)
+  const text = inlineTextValue(segments)
+  isEmpty.value = !text
+  if (composing.value) return
+  emit('update', text, segments)
 }
 
 function currentRange(): Range {
@@ -177,6 +184,7 @@ onMounted(() => renderSegments(effectiveInlineText(props.text, props.segments)))
 watch(() => [props.text, props.segments] as const, ([text, segments]) => {
   const expected = effectiveInlineText(text, segments)
   if (JSON.stringify(readSegments()) !== JSON.stringify(expected)) renderSegments(expected)
+  isEmpty.value = !text
 })
 </script>
 
@@ -186,7 +194,10 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
     role="textbox"
     :aria-label="label"
     :aria-multiline="multiline ? 'true' : undefined"
-    contenteditable="true"
+    :aria-disabled="disabled ? 'true' : undefined"
+    :aria-placeholder="placeholder"
+    :data-placeholder="isEmpty ? placeholder : undefined"
+    :contenteditable="disabled ? 'false' : 'true'"
     class="inline-filter-text min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
     :class="{ multiline }"
     @input="update"
@@ -210,6 +221,12 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
 .inline-filter-text.multiline {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.inline-filter-text[data-placeholder]::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
 }
 
 .inline-filter-text :deep(.inline-filter) {

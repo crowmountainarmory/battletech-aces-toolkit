@@ -59,13 +59,13 @@ test('drag payloads accept only recognized library items and card locations', ()
   assert.equal(parseFilterDrag('not-json'), null)
 })
 
-test('inline filters resolve library and card drags without changing the source group', () => {
-  const filters = [{ id: 'armor', label: 'Highest Armor Lost', iconName: 'most' }]
-  const mode = { redTargetFilters: ['Highest Armor Lost', 'armor'] }
-  const expected = { type: 'filter', filterId: 'armor', label: 'Highest Armor Lost', iconName: 'most' }
-  assert.deepEqual(resolveInlineFilter('{"kind":"library","filterId":"armor"}', mode, filters), expected)
-  assert.deepEqual(resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"Highest Armor Lost"}', mode, filters), expected)
-  assert.deepEqual(mode.redTargetFilters, ['Highest Armor Lost', 'armor'])
+test('inline movement filters resolve library and card drags without changing the source group', () => {
+  const filters = [{ id: 'movement', type: 'movement', label: 'Bracket Any', iconName: 'any' }]
+  const mode = { redTargetFilters: ['Bracket Any', 'movement'] }
+  const expected = { type: 'filter', filterId: 'movement', label: 'Bracket Any', iconName: 'any' }
+  assert.deepEqual(resolveInlineFilter('{"kind":"library","filterId":"movement"}', mode, filters), expected)
+  assert.deepEqual(resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"Bracket Any"}', mode, filters), expected)
+  assert.deepEqual(mode.redTargetFilters, ['Bracket Any', 'movement'])
   assert.deepEqual(
     resolveInlineFilter('{"kind":"card","field":"redTargetFilters","index":0,"value":"Unknown legacy filter"}', { redTargetFilters: ['Unknown legacy filter'] }, filters),
     { type: 'filter', filterId: null, label: 'Unknown legacy filter', iconName: null },

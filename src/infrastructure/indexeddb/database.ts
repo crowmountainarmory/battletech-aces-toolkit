@@ -1,14 +1,18 @@
 import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 8
+const DATABASE_VERSION = 10
 
 export const objectStoreNames = {
   decks: 'decks',
   deckCardLinks: 'deckCardLinks',
+  actionCards: 'actionCards',
+  movementCards: 'movementCards',
+  combatCards: 'combatCards',
   ruleFilters: 'ruleFilters',
   movementFilters: 'movementFilters',
   movementFilterActions: 'movementFilterActions',
+  combatCardRuleFilterLinks: 'combatCardRuleFilterLinks',
   commanderCards: 'commanderCards',
   commanderModes: 'commanderModes',
   portraits: 'portraits',
@@ -51,6 +55,35 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
       })
     }
 
+    if (!database.objectStoreNames.contains(objectStoreNames.actionCards)) {
+      const actionCardStore = database.createObjectStore(objectStoreNames.actionCards, {
+        keyPath: 'id',
+      })
+
+      actionCardStore.createIndex('role', 'role', { unique: false })
+      actionCardStore.createIndex('movementCardId', 'movementCardId', { unique: true })
+      actionCardStore.createIndex('combatCardId', 'combatCardId', { unique: true })
+      actionCardStore.createIndex('updatedAt', 'updatedAt', { unique: false })
+    }
+
+    if (!database.objectStoreNames.contains(objectStoreNames.movementCards)) {
+      const movementCardStore = database.createObjectStore(objectStoreNames.movementCards, {
+        keyPath: 'id',
+      })
+
+      movementCardStore.createIndex('unitRole', 'unitRole', { unique: false })
+      movementCardStore.createIndex('updatedAt', 'updatedAt', { unique: false })
+    }
+
+    if (!database.objectStoreNames.contains(objectStoreNames.combatCards)) {
+      const combatCardStore = database.createObjectStore(objectStoreNames.combatCards, {
+        keyPath: 'id',
+      })
+
+      combatCardStore.createIndex('role', 'role', { unique: false })
+      combatCardStore.createIndex('updatedAt', 'updatedAt', { unique: false })
+    }
+
     if (!database.objectStoreNames.contains(objectStoreNames.ruleFilters)) {
       const ruleFilterStore = database.createObjectStore(objectStoreNames.ruleFilters, {
         keyPath: 'id',
@@ -86,6 +119,21 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
       movementFilterActionStore.createIndex(
         'movementFilterId_sortOrder',
         ['movementFilterId', 'sortOrder'],
+        { unique: true },
+      )
+    }
+
+    if (!database.objectStoreNames.contains(objectStoreNames.combatCardRuleFilterLinks)) {
+      const combatCardRuleFilterLinkStore = database.createObjectStore(
+        objectStoreNames.combatCardRuleFilterLinks,
+        { keyPath: 'id' },
+      )
+
+      combatCardRuleFilterLinkStore.createIndex('combatCardId', 'combatCardId', { unique: true })
+      combatCardRuleFilterLinkStore.createIndex('ruleFilterId', 'ruleFilterId', { unique: false })
+      combatCardRuleFilterLinkStore.createIndex(
+        'combatCardId_sortOrder',
+        ['combatCardId', 'sortOrder'],
         { unique: true },
       )
     }

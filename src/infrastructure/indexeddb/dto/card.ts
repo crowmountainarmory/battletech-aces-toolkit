@@ -2,7 +2,7 @@ import type { Uuid } from './deck'
 import type { AcesIconName } from './acesIcon'
 
 export type CardType = 'movement' | 'combat' | 'commander'
-export type MovementProfile = 'aggressive' | 'balanced' | 'cautious'
+export type MovementProfile = string
 export type RuleFilterType = 'movement' | 'combat'
 export type CombatRuleFilterGroup = 'target'
 export type CommanderModeRuleFilterGroup =
@@ -29,8 +29,27 @@ export interface MovementCardDto extends BaseCardDto {
 export interface CombatCardDto extends BaseCardDto {
   type: 'combat'
   role: string
-  overheat: string
+  overheat: string[]
+  overheatInlineText?: (InlineTextSegment[] | null)[]
   defaultOrderNumber: number | null
+}
+
+export interface ActionCardDto {
+  id: Uuid
+  role: string
+  movementCardId: Uuid
+  combatCardId: Uuid
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ActionCardDetailsDto {
+  actionCard: ActionCardDto
+  movementCard: MovementCardDto
+  combatCard: CombatCardDto
+  combatFilterId: Uuid | null
+  movementFilters: MovementFilterDto[]
+  movementFilterActions: Record<Uuid, Uuid[]>
 }
 
 export interface CommanderCardDto extends BaseCardDto {
@@ -94,22 +113,20 @@ export interface RuleFilterDto {
   updatedAt: string
 }
 
-export type MovementActionType = 'G' | 'J' | 'S' | 'H'
-
-// A movement card has 1-4 ordered MovementFilterDto entries (sortOrder), each scoped to a profile.
+// A movement card has 1-4 ordered MovementFilterDto entries (sortOrder), each with an editable profile name.
 export interface MovementFilterDto {
   id: Uuid
   movementCardId: Uuid
   profile: MovementProfile
-  label: string
   condition: string | null
-  movementType: MovementActionType
+  conditionInlineText?: InlineTextSegment[]
+  targetFilterIds: Uuid[]
   sortOrder: number
   createdAt: string
   updatedAt: string
 }
 
-// Ordered actions for a MovementFilterDto, applied after the filter's movement type.
+// Ordered movement actions for a MovementFilterDto.
 export interface MovementFilterActionDto {
   id: Uuid
   movementFilterId: Uuid

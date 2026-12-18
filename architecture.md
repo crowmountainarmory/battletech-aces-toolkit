@@ -61,13 +61,15 @@ Applied to this app:
 ## 5. Domain Model (Initial)
 
 ### Core Entities
+- **Action Card**: role-grouped aggregate that references exactly one Movement Card and one Combat Card. Multiple Action Cards may share the same role.
 - **Movement Card**: UUID identity, unit role, and a default order number. Each has 1-4 ordered Movement Filters, grouped by aggressive/balanced/cautious profile.
-- **Movement Filter**: a labeled filter belonging to one Movement Card and profile, with an optional single condition string, a movement type (`G` Ground, `J` Jump, `S` Sprint, `H` Standstill), and an ordered list of Movement Filter Actions.
-- **Movement Filter Action**: an ordered action within a Movement Filter, applied after the filter's movement type. Each action references a `movement`-typed Rule Filter.
-- **Combat Card**: UUID identity, role, overheat, and a default order number. Its target behavior is an ordered Rule Filter list.
+- **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `combat`-typed target filters, and an ordered list of Movement Filter Actions. Legacy single target filters are converted on read; legacy movement type values are retained when older records are read and saved.
+- **Movement Filter Action**: an ordered action within a Movement Filter. Each action references a `movement`-typed Rule Filter.
+- **Combat Card**: UUID identity, role, one combat Rule Filter selection, an ordered overheat text list, and a default order number.
 - **Commander Card**: UUID identity, commander name, faction, and one or more commander modes.
 - **Commander Mode**: per-commander configuration identified by a single-character mode (such as `A`, `B`, `C`) plus orders, ordered Rule Filter target groups, support orders, and strategy decisions.
-- **Deck**: UUID identity, name, a single assigned commander, timestamps, and recent-use metadata.
+- **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, timestamps, and recent-use metadata.
+- **Deck Card Link**: ordered join record associating a deck with an Action Card.
 - **Rule Filter**: a preset rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across many cards and modes.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
 - **Simulation Profile** (future): external mapping and run configuration.
@@ -78,15 +80,17 @@ Applied to this app:
 ### Relationship Rules
 - All persisted primary identifiers use UUIDs.
 - Movement, Combat, and Commander are distinct card types with separate DTOs and storage concerns.
+- An Action Card references one Movement Card and one Combat Card. Those records are created and updated in one transaction through the Action Card authoring workflow; both side role fields match the Action Card role.
+- Defining a new role creates one initial Action Card workspace draft. Additional Action Cards may share that role. Drafts are stored locally and are linked to the deck explicitly; a draft must be linked before switching or creating another. Existing linked Action Cards remain available, and legacy decks without a workspace selection open their first linked card. Existing deck movement/combat pairs remain unchanged and are not migrated into Action Cards.
 - Deck and Card use a **many-to-many** relationship, but deck composition is specialized by card type.
-- Each Deck has exactly one Commander Card reference.
+- A Deck can contain multiple saved Commander Cards and has one current workspace commander, which may be an unsaved draft.
 - Each Commander Card can contain many Commander Modes.
 - Movement Filters belong to exactly one Movement Card and are grouped/ordered by profile (aggressive/balanced/cautious), with up to 4 filters per card.
 - Movement Filter Actions belong to exactly one Movement Filter and are ordered many-to-many references to `movement`-typed Rule Filters.
-- Combat card target entries are ordered many-to-many references to Rule Filters.
+- Combat card target entries are ordered Rule Filter links; an Action Card's combat side is limited to one.
 - Commander mode red/yellow/blue/emplacement/artillery/BSP target entries are ordered many-to-many references to Rule Filters.
-- Movement profile links may only reference `movement` Rule Filters.
-- Combat card and commander target-group links may only reference `combat` Rule Filters.
+- Movement Filter Actions may only reference `movement` Rule Filters; Condition inline references retain the selected Rule Filter type.
+- Combat card and commander target-group links may only reference `combat` Rule Filters; an Action Card's combat side has at most one target-filter link.
 - Each Deck has many Movement/Combat pairs.
 - Inside a Deck, Movement and Combat cards are associated in a **1:1 pair record**.
 - A Movement card in a Deck must always be paired to exactly one Combat card.
@@ -126,6 +130,7 @@ Persist optional evaluation traces for replay/debugging:
 ## 7.1 Object Stores (initial)
 - `movementCards`
 - `combatCards`
+- `actionCards`
 - `commanderCards`
 - `commanderModes`
 - `ruleFilters`
@@ -143,6 +148,7 @@ Persist optional evaluation traces for replay/debugging:
 ## 7.2 Indexing (initial)
 - movement cards by `unitRole`, `defaultOrderNumber`, `updatedAt`
 - combat cards by `role`, `defaultOrderNumber`, `updatedAt`
+- action cards by `role`, unique `movementCardId`, unique `combatCardId`, `updatedAt`
 - commander cards by `name`, `faction`, `updatedAt`
 - commander modes by `commanderCardId`, `mode`
 - rule filters by `type`, `key`, `label`
@@ -151,15 +157,17 @@ Persist optional evaluation traces for replay/debugging:
 - combat-card rule-filter links by `combatCardId`, `ruleFilterId`, `combatCardId + filterGroup + sortOrder`
 - commander-mode rule-filter links by `commanderModeId`, `ruleFilterId`, `commanderModeId + filterGroup + sortOrder`
 - decks by `name`, `updatedAt`, `lastUsedAt`
+- deck-card links by `deckId`, `cardId`, `deckId + sortOrder`
 - deck movement/combat pairs by `deckId`, `movementCardId`, `combatCardId`, `deckId + movementOrderNumber`
 - rules by `trigger`, `priority`, `updatedAt`
 - link table by `cardId`, `ruleId`
 
 ## 7.3 DTO Modeling Guidance
 - Store Movement and Combat cards independently so they can be authored and reused separately.
+- Store Action Cards as role-grouped aggregates that reference their Movement and Combat side records. Use ordered deck-card links for deck membership without converting existing deck pair records.
 - Store Commander Modes separately from Commander Cards so one commander can expose many modes without duplicating name/faction data.
 - Store Rule Filters in their own table and reference them through ordered join records rather than duplicating rule text inside cards.
-- The commander workspace stores cards and modes per deck in IndexedDB. Its existing mode filter arrays accept filter IDs for library entries and retain legacy text entries.
+- The commander workspace stores cards and modes in IndexedDB. Deck records hold ordered saved commander IDs and the current workspace ID; legacy `commanderCardId` records are treated as saved cards without a schema migration. Drafts are persisted locally but must be added to the deck before switching. Its mode filter arrays accept filter IDs for library entries and retain legacy text entries.
 - Commander portraits use stable references to bundled assets or locally stored uploaded blobs. Uploaded originals live in the `portraits` store and can be reused; the commander stores its own crop rectangle. Portrait uploads and commander changes are committed together through the serialized save queue. Old commander records need no portrait migration.
 - Commander orders and support orders remain arrays for compatibility. The editor displays existing entries joined by commas and saves an edited input as a single entry (or an empty array when cleared).
 - Rule Filters may name an Aces icon from `src/assets/aces_icons/`; a null icon means the label is displayed without one. Existing filter labels and IDs remain unchanged when icons are added.

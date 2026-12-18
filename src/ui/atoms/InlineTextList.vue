@@ -7,6 +7,7 @@ const props = defineProps<{
   items: string[]
   segments?: (InlineTextSegment[] | null)[]
   maxItems?: number
+  disabled?: boolean
   resolveFilter: (data: string) => InlineTextSegment
 }>()
 const emit = defineEmits<{
@@ -39,7 +40,7 @@ function removeItem(index: number): void {
         type="button"
         class="rounded px-1 text-violet-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-violet-300"
         :aria-label="`Add ${label} item`"
-        :disabled="maxItems !== undefined && items.length >= maxItems"
+        :disabled="disabled || (maxItems !== undefined && items.length >= maxItems)"
         :title="maxItems !== undefined && items.length >= maxItems ? `Maximum of ${maxItems} items` : undefined"
         @click="emit('update', [...items, ''], [...currentSegments(), null])"
       >+</button>
@@ -48,6 +49,7 @@ function removeItem(index: number): void {
       <InlineFilterText
         :text="item"
         :segments="segments?.[index]"
+        :disabled="disabled"
         :label="`${label} ${index + 1}`"
         :resolve-filter="resolveFilter"
         class="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
@@ -56,7 +58,8 @@ function removeItem(index: number): void {
       />
       <button
         type="button"
-        class="rounded px-1 text-violet-200 opacity-0 focus:opacity-100 group-hover:opacity-100"
+        :disabled="disabled"
+        class="rounded px-1 text-violet-200 opacity-0 focus:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed"
         :aria-label="`Remove ${label} ${index + 1}`"
         @click="removeItem(index)"
       >×</button>

@@ -48,7 +48,6 @@ onMounted(() => {
         >
           Create New Deck
         </RouterLink>
-
         <details v-if="hasDecks" class="relative">
           <summary
             class="list-none cursor-pointer rounded-xl border border-violet-300/40 bg-violet-500/10 px-5 py-3 font-semibold text-violet-50 transition duration-150 hover:-translate-y-0.5 hover:border-violet-200 focus:outline-none focus:ring-2 focus:ring-violet-300"

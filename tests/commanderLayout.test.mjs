@@ -10,6 +10,8 @@ let CommanderCardTemplate
 let CommanderFilterZone
 let FilterPalette
 let InlineTextList
+let InlineFilterText
+let CommanderDeckTray
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
@@ -17,6 +19,8 @@ before(async () => {
   ;({ default: CommanderFilterZone } = await server.ssrLoadModule('/src/ui/atoms/CommanderFilterZone.vue'))
   ;({ default: FilterPalette } = await server.ssrLoadModule('/src/ui/organisms/FilterPalette.vue'))
   ;({ default: InlineTextList } = await server.ssrLoadModule('/src/ui/atoms/InlineTextList.vue'))
+  ;({ default: InlineFilterText } = await server.ssrLoadModule('/src/ui/atoms/InlineFilterText.vue'))
+  ;({ default: CommanderDeckTray } = await server.ssrLoadModule('/src/ui/organisms/CommanderDeckTray.vue'))
 })
 
 test('strategy decision additions are disabled at the limit without hiding legacy entries', async () => {
@@ -55,6 +59,50 @@ function cardProps() {
   }
 }
 
+test('commander deck tray shows a count when compact and previews when expanded', async () => {
+  const { commander, mode } = cardProps()
+  const props = {
+    cards: [{ commander: { ...commander, id: 'one' }, mode }],
+    filters: [],
+    currentId: 'one',
+    currentSaved: true,
+    busy: false,
+    portraits: {},
+  }
+  const compact = await renderToString(createSSRApp(CommanderDeckTray, props))
+  assert.match(compact, /aria-expanded="false"/)
+  assert.match(compact, /Commander cards.*>1<\/span>/)
+  assert.doesNotMatch(compact, /Open Commander in workspace/)
+
+  const ExpandedTray = {
+    ...CommanderDeckTray,
+    setup(componentProps, context) {
+      const state = CommanderDeckTray.setup(componentProps, context)
+      state.expanded.value = true
+      return state
+    },
+  }
+  const expanded = await renderToString(createSSRApp(ExpandedTray, props))
+  assert.match(expanded, /aria-expanded="true"/)
+  assert.match(expanded, /aria-label="Open Commander in workspace"/)
+  assert.match(expanded, /Advance, Engage, carefully/)
+  assert.match(expanded, /aria-pressed="true"/)
+  const draft = await renderToString(createSSRApp(ExpandedTray, { ...props, currentSaved: false }))
+  assert.match(draft, /Save the workspace commander/)
+  assert.match(draft, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Open Commander in workspace")/)
+  const cards = [...props.cards, { commander: { ...commander, id: 'two', name: 'Second' }, mode }]
+  const ordered = await renderToString(createSSRApp(ExpandedTray, { ...props, cards }))
+  const disabled = label => new RegExp(`<button(?=[^>]*\\sdisabled(?:\\s|=|>))(?=[^>]*aria-label="${label}")[^>]*>`)
+  assert.match(ordered, disabled('Move Commander left'))
+  assert.doesNotMatch(ordered, disabled('Move Commander right'))
+  assert.doesNotMatch(ordered, disabled('Move Second left'))
+  assert.match(ordered, disabled('Move Second right'))
+  assert.match(ordered, /aria-label="Remove Commander from deck"/)
+  const busy = await renderToString(createSSRApp(ExpandedTray, { ...props, cards, busy: true }))
+  assert.match(busy, disabled('Move Commander right'))
+  assert.match(busy, disabled('Remove Second from deck'))
+})
+
 test('both card faces group name and faction alongside the commander mode', async () => {
   const html = await renderToString(createSSRApp(CommanderCardTemplate, cardProps()))
   const groupedFields = /<div[^>]*><label[^>]*><span[^>]*>Commander name<\/span><input[^>]*><\/label><label[^>]*><span[^>]*>Commander faction<\/span><input[^>]*><\/label><\/div><label[^>]*><span[^>]*>Commander mode<\/span><input[^>]*><\/label><\/div>/g
@@ -73,6 +121,65 @@ test('orders and support orders use editable multiline fields', async () => {
   assert.match(html, /<button[^>]*aria-label="Add commander portrait"/)
   for (const group of ['Red', 'Yellow', 'Blue', 'Emplacements', 'Artillery', 'BSP Cards']) {
     assert.match(html, new RegExp(`aria-label="${group} filters"`))
+  }
+})
+
+test('empty commander fields show placeholders without replacing card content', async () => {
+  const props = cardProps()
+  const empty = await renderToString(createSSRApp(CommanderCardTemplate, {
+    ...props,
+    commander: { ...props.commander, name: '', faction: '' },
+    mode: { ...props.mode, orders: [], supportOrders: [] },
+  }))
+  assert.equal((empty.match(/placeholder="Commander name"/g) ?? []).length, 2)
+  assert.equal((empty.match(/placeholder="Faction"/g) ?? []).length, 2)
+  assert.match(empty, /aria-label="Orders"[^>]*aria-placeholder="Add orders"[^>]*data-placeholder="Add orders"/)
+  assert.match(empty, /aria-label="Support orders"[^>]*aria-placeholder="Add support orders"[^>]*data-placeholder="Add support orders"/)
+
+  const populated = await renderToString(createSSRApp(CommanderCardTemplate, props))
+  assert.doesNotMatch(populated, /data-placeholder="Add (?:support )?orders"/)
+})
+
+test('clearing inline text ignores a trailing browser line break but keeps real line breaks', async () => {
+  const emitted = []
+  let field
+  await renderToString(createSSRApp({
+    setup() {
+      field = InlineFilterText.setup(
+        { label: 'Orders', text: '', resolveFilter() {} },
+        { emit: (...args) => emitted.push(args), expose() {} },
+      )
+      return () => h('div')
+    },
+  }))
+  class Element {
+    constructor(tagName, childNodes = []) {
+      this.nodeType = 1
+      this.tagName = tagName
+      this.childNodes = childNodes
+      childNodes.forEach((node, index) => { node.nextSibling = childNodes[index + 1] ?? null })
+    }
+  }
+  const text = value => ({ nodeType: 3, textContent: value })
+  const oldNode = globalThis.Node
+  const oldElement = globalThis.HTMLElement
+  try {
+    globalThis.Node = { TEXT_NODE: 3 }
+    globalThis.HTMLElement = Element
+    field.editor.value = new Element('DIV', [new Element('BR'), text('')])
+    field.update()
+    assert.deepEqual(emitted.pop(), ['update', '', []])
+    assert.equal(field.isEmpty.value, true)
+
+    field.editor.value = new Element('DIV', [text('First'), new Element('BR'), text(''), text('Second')])
+    field.update()
+    assert.deepEqual(emitted.pop(), ['update', 'First\nSecond', [{ type: 'text', text: 'First\nSecond' }]])
+    assert.equal(field.isEmpty.value, false)
+  } finally {
+    if (oldNode === undefined) delete globalThis.Node
+    else globalThis.Node = oldNode
+    if (oldElement === undefined) delete globalThis.HTMLElement
+    else globalThis.HTMLElement = oldElement
   }
 })
 

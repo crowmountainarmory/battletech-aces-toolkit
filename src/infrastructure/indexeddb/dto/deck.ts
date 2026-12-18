@@ -4,6 +4,9 @@ export interface DeckDto {
   id: Uuid
   name: string
   commanderCardId: Uuid | null
+  commanderCardIds?: Uuid[]
+  workspaceCommanderCardId?: Uuid
+  workspaceActionCardId?: Uuid
   createdAt: string
   updatedAt: string
   lastUsedAt: string
@@ -35,6 +38,15 @@ export interface DeckMovementCombatPairDto {
   combatCardId: Uuid
   movementOrderNumber: number
   combatOrderNumber: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DeckCardLinkDto {
+  id: Uuid
+  deckId: Uuid
+  cardId: Uuid
+  sortOrder: number
   createdAt: string
   updatedAt: string
 }

@@ -5,27 +5,38 @@ import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { createDebouncedSave } from '../../application/debouncedSave'
 import { bundledPortraits } from '../../application/portraits'
-import type { CommanderCardDto, CommanderModeDto, CommanderPortrait, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
-import { getOrCreateDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
+import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
+import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
 import { listAllRuleFilters } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
-import FilterPalette from '../organisms/FilterPalette.vue'
+import CommanderDeckTray from '../organisms/CommanderDeckTray.vue'
+import ActionCardTemplate from '../organisms/ActionCardTemplate.vue'
+import ActionCardDeckTray from '../organisms/ActionCardDeckTray.vue'
+import TabbedFilterPalette from '../organisms/TabbedFilterPalette.vue'
 import PortraitDialog from '../organisms/PortraitDialog.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
 const commander = ref<CommanderCardDto | null>(null)
 const mode = ref<CommanderModeDto | null>(null)
+const savedCommanders = ref<DeckCommander[]>([])
+const actionCard = ref<ActionCardDetailsDto | null>(null)
+const savedActionCards = ref<ActionCardDetailsDto[]>([])
+const trayPortraits = ref<Record<string, string>>({})
+const cardActionPending = ref(false)
+const actionCardPending = ref(false)
 const filters = ref<RuleFilterDto[]>([])
 const selectedFilterId = ref<string | null>(null)
 const isLoading = ref(true)
 const loadError = ref('')
 const saveError = ref('')
+const actionCardSaveError = ref('')
 const actionError = ref('')
 let saveRevision = 0
 let loadRevision = 0
@@ -47,11 +58,22 @@ const saves = createDebouncedSave(
     saveError.value = error instanceof Error ? error.message : 'Unable to save the commander card.'
   },
 )
+const actionCardSaves = createDebouncedSave(
+  async (details: ActionCardDetailsDto) => {
+    await saveActionCard(details)
+    actionCardSaveError.value = ''
+  },
+  (error) => {
+    actionCardSaveError.value = error instanceof Error ? error.message : 'Unable to save the Action Card.'
+  },
+)
 
 const deckId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const selectedFilter = computed(() =>
   filters.value.find((filter) => filter.id === selectedFilterId.value) ?? null,
 )
+const currentSaved = computed(() => savedCommanders.value.some((card) => card.commander.id === commander.value?.id))
+const currentActionSaved = computed(() => !actionCard.value || savedActionCards.value.some((card) => card.actionCard.id === actionCard.value?.actionCard.id))
 
 async function loadDeck(id: string): Promise<void> {
   const revision = ++loadRevision
@@ -61,17 +83,23 @@ async function loadDeck(id: string): Promise<void> {
   selectedFilterId.value = null
   portraitDialog.value = false
   try {
-    await saves.flush()
+    await Promise.all([saves.flush(), actionCardSaves.flush()])
     const loadedDeck = id ? await openDeck(id) : null
     if (!loadedDeck) throw new Error('Deck not found.')
-    const [card, availableFilters] = await Promise.all([
+    const [card, availableFilters, cards, loadedActionCards, workspaceActionCard] = await Promise.all([
       getOrCreateDeckCommander(id),
       listAllRuleFilters(),
+      listDeckCommanders(id),
+      listActionCards(id),
+      getWorkspaceActionCard(id),
     ])
     if (revision !== loadRevision) return
     deck.value = loadedDeck
     commander.value = card.commander
     mode.value = card.mode
+    savedCommanders.value = cards
+    savedActionCards.value = loadedActionCards
+    actionCard.value = workspaceActionCard
     filters.value = availableFilters.sort((left, right) => left.label.localeCompare(right.label))
     saveError.value = ''
   } catch (error) {
@@ -79,9 +107,86 @@ async function loadDeck(id: string): Promise<void> {
     deck.value = null
     commander.value = null
     mode.value = null
+    savedCommanders.value = []
+    actionCard.value = null
+    savedActionCards.value = []
     loadError.value = error instanceof Error ? error.message : 'Unable to load this deck.'
   } finally {
     if (revision === loadRevision) isLoading.value = false
+  }
+}
+
+function snapshotActionCard(details: ActionCardDetailsDto): ActionCardDetailsDto {
+  return {
+    ...details,
+    actionCard: { ...details.actionCard },
+    movementCard: { ...details.movementCard },
+    combatCard: {
+      ...details.combatCard,
+      overheat: [...details.combatCard.overheat],
+      overheatInlineText: details.combatCard.overheatInlineText?.map((segments) =>
+        segments?.map((segment) => ({ ...segment })) ?? null),
+    },
+    movementFilters: details.movementFilters.map((filter) => ({ ...filter, targetFilterIds: [...filter.targetFilterIds] })),
+    movementFilterActions: Object.fromEntries(Object.entries(details.movementFilterActions)
+      .map(([id, filters]) => [id, [...filters]])),
+  }
+}
+
+function updateActionCard(details: ActionCardDetailsDto): void {
+  actionCard.value = details
+  const index = savedActionCards.value.findIndex((card) => card.actionCard.id === details.actionCard.id)
+  if (index !== -1) savedActionCards.value.splice(index, 1, snapshotActionCard(details))
+  actionCardSaves.schedule(snapshotActionCard(details))
+}
+
+async function createDeckActionCard(): Promise<void> {
+  if (!deckId.value || actionCardPending.value || !currentActionSaved.value) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    const created = await createActionCard(deckId.value, 'New Role')
+    actionCard.value = created
+    selectedFilterId.value = null
+    actionCardSaveError.value = ''
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to create the Action Card.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function saveActionCardToDeck(): Promise<void> {
+  if (!actionCard.value || currentActionSaved.value || actionCardPending.value) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    await addWorkspaceActionCardToDeck(deckId.value, actionCard.value.actionCard.id)
+    savedActionCards.value = await listActionCards(deckId.value)
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to save the Action Card to the deck.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function switchActionCard(id: string): Promise<void> {
+  if (actionCardPending.value || !currentActionSaved.value || id === actionCard.value?.actionCard.id) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    actionCard.value = await selectWorkspaceActionCard(deckId.value, id)
+    selectedFilterId.value = null
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to switch Action Cards.'
+  } finally {
+    actionCardPending.value = false
   }
 }
 
@@ -117,8 +222,124 @@ function saveChanges(): void {
     },
   }
   const revision = ++saveRevision
+  const index = savedCommanders.value.findIndex((card) => card.commander.id === snapshot.commander.id)
+  if (index !== -1) savedCommanders.value.splice(index, 1, snapshot)
   saves.schedule({ snapshot, revision, portraits: [...pendingPortraits.values()] })
 }
+
+async function saveToDeck(): Promise<void> {
+  if (!commander.value || currentSaved.value || cardActionPending.value) return
+  cardActionPending.value = true
+  try {
+    await saves.flush()
+    if (saveError.value) return
+    await addWorkspaceCommanderToDeck(deckId.value, commander.value.id)
+    savedCommanders.value = await listDeckCommanders(deckId.value)
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to save the commander to the deck.'
+  } finally {
+    cardActionPending.value = false
+  }
+}
+
+async function switchCommander(id?: string): Promise<void> {
+  if (cardActionPending.value || !currentSaved.value || id === commander.value?.id) return
+  cardActionPending.value = true
+  loadRevision++
+  portraitDialog.value = false
+  try {
+    await saves.flush()
+    if (saveError.value) return
+    const card = await changeWorkspaceCommander(deckId.value, id)
+    commander.value = card.commander
+    mode.value = card.mode
+    selectedFilterId.value = null
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to switch commander cards.'
+  } finally {
+    cardActionPending.value = false
+  }
+}
+
+async function moveCommander(id: string, direction: -1 | 1): Promise<void> {
+  if (cardActionPending.value) return
+  cardActionPending.value = true
+  try {
+    await saves.flush()
+    if (saveError.value) return
+    savedCommanders.value = await moveDeckCommander(deckId.value, id, direction)
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to reorder the commander cards.'
+  } finally {
+    cardActionPending.value = false
+  }
+}
+
+async function removeCommander(id: string): Promise<void> {
+  if (cardActionPending.value || !commander.value) return
+  const card = savedCommanders.value.find((item) => item.commander.id === id)
+  if (!card) {
+    actionError.value = 'That commander is no longer in this deck.'
+    return
+  }
+  if (!window.confirm(`Remove ${card.commander.name || 'this unnamed commander'} from this deck? This cannot be undone.`)) return
+  cardActionPending.value = true
+  loadRevision++
+  portraitDialog.value = false
+  try {
+    await saves.flush()
+    if (saveError.value) return
+    const result = await removeDeckCommander(deckId.value, id, commander.value.id)
+    savedCommanders.value = result.cards
+    if (result.workspace) {
+      commander.value = result.workspace.commander
+      mode.value = result.workspace.mode
+      selectedFilterId.value = null
+    }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to remove the commander from the deck.'
+  } finally {
+    cardActionPending.value = false
+  }
+}
+
+watch(
+  () => savedCommanders.value.map(({ commander: card }) => `${card.id}:${card.portrait?.source ?? ''}:${card.portrait?.id ?? ''}`).join('|'),
+  async (_, __, onCleanup) => {
+    let active = true
+    const urls: string[] = []
+    onCleanup(() => {
+      active = false
+      for (const url of urls) URL.revokeObjectURL(url)
+    })
+    trayPortraits.value = {}
+    try {
+      const entries = await Promise.all(savedCommanders.value.map(async ({ commander: card }) => {
+        const portrait = card.portrait
+        if (!portrait) return null
+        if (portrait.source === 'bundled') {
+          const item = bundledPortraits.find((candidate) => candidate.id === portrait.id)
+          if (!item) throw new Error('A saved commander’s bundled portrait is unavailable.')
+          return [card.id, item.url] as const
+        }
+        const upload = pendingPortraits.get(portrait.id) ?? await getUploadedPortrait(portrait.id)
+        if (!upload) throw new Error('A saved commander’s uploaded portrait is missing from this browser.')
+        if (!active) return null
+        const url = URL.createObjectURL(upload.image)
+        urls.push(url)
+        return [card.id, url] as const
+      }))
+      if (active) trayPortraits.value = Object.fromEntries(entries.filter((entry) => entry !== null))
+    } catch (error) {
+      if (active) actionError.value = error instanceof Error ? error.message : 'Unable to load deck portraits.'
+    }
+  },
+  { immediate: true },
+)
 
 function updateCommander(patch: Partial<CommanderCardDto>): void {
   if (!commander.value) return
@@ -189,10 +410,6 @@ function updateMode(patch: Partial<CommanderModeDto>): void {
 
 function addFilter(field: CommanderFilterField, filter: RuleFilterDto, index?: number): void {
   if (!mode.value) return
-  if (filter.type !== 'combat') {
-    actionError.value = 'Only combat filters can be added to commander cards.'
-    return
-  }
   try {
     mode.value = insertCommanderFilter(mode.value, field, index ?? mode.value[field].length, filter.id)
     actionError.value = ''
@@ -264,12 +481,13 @@ function removeFilter(field: CommanderFilterField, index: number): void {
 watch(deckId, (id) => { void loadDeck(id) }, { immediate: true })
 
 async function allowNavigation(): Promise<boolean> {
-  await saves.flush()
-  return !saveError.value
+  if (cardActionPending.value || actionCardPending.value) return false
+  await Promise.all([saves.flush(), actionCardSaves.flush()])
+  return !saveError.value && !actionCardSaveError.value
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (saves.hasPending() || saveError.value) event.preventDefault()
+  if (cardActionPending.value || actionCardPending.value || saves.hasPending() || actionCardSaves.hasPending() || saveError.value || actionCardSaveError.value) event.preventDefault()
 }
 
 onBeforeRouteLeave(allowNavigation)
@@ -285,7 +503,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
         <div>
           <p class="m-0 text-xs font-bold uppercase tracking-wider text-violet-300">Deck workspace</p>
           <h1 class="my-1 text-3xl font-black text-violet-50">{{ deck?.name ?? 'Deck' }}</h1>
-          <p v-if="deck" class="m-0 text-sm text-slate-300">Commander card · changes save locally</p>
+          <p v-if="deck" class="m-0 text-sm text-slate-300">Commander and Action Cards · changes save locally</p>
         </div>
         <RouterLink class="rounded-xl border border-violet-300/40 px-4 py-2 text-sm text-violet-50 no-underline hover:bg-violet-500/10" to="/">Back to Landing</RouterLink>
       </header>
@@ -293,16 +511,36 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
       <p v-if="isLoading" class="text-slate-300">Loading deck...</p>
       <p v-else-if="loadError" role="alert" class="text-red-300">{{ loadError }}</p>
       <template v-else-if="commander && mode">
-        <div v-if="saveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
+        <div v-if="saveError || actionCardSaveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
           <div v-if="saveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
             Could not save changes: {{ saveError }}
             <button type="button" class="ml-2 underline" @click="saveChanges">Retry saving</button>
           </div>
+          <div v-if="actionCardSaveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
+            Could not save the Action Card: {{ actionCardSaveError }}
+            <button type="button" class="ml-2 underline" @click="actionCard && updateActionCard(actionCard)">Retry saving</button>
+          </div>
           <p v-if="actionError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">{{ actionError }}</p>
         </div>
 
-        <div class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <FilterPalette :filters="filters" :selected-id="selectedFilterId" @select="selectedFilterId = selectedFilterId === $event ? null : $event" @drop="dropFilterOnPalette" />
+        <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+          <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentSaved || cardActionPending" @click="saveToDeck">{{ currentSaved ? 'Saved to deck' : 'Save commander to deck' }}</button>
+          <button type="button" class="rounded-lg border border-violet-300/40 px-4 py-2 text-sm text-violet-50 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">New commander</button>
+          <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="actionCardPending || !deck || !currentActionSaved" @click="createDeckActionCard">Create new action card</button>
+          <span v-if="!currentSaved" class="text-sm text-slate-300">Workspace draft saves locally. Add it to the deck before switching cards.</span>
+        </div>
+        <p v-if="cardActionPending" class="text-sm text-slate-300">Updating workspace...</p>
+        <div v-else class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <TabbedFilterPalette
+            label="Commander filter type"
+            :filters="filters"
+            :selected-id="selectedFilterId"
+            :allowed-types="['movement', 'combat']"
+            default-type="combat"
+            @select="selectedFilterId = selectedFilterId === $event ? null : $event"
+            @drop="dropFilterOnPalette"
+          />
           <CommanderCardTemplate
             :commander="commander"
             :mode="mode"
@@ -319,6 +557,29 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             @choose-portrait="openPortraitDialog"
           />
         </div>
+        <section class="mt-10 border-t border-violet-300/20 pt-6" aria-label="Action Cards">
+          <header class="mb-4">
+            <p class="m-0 text-xs font-bold uppercase tracking-wider text-amber-300">Action Cards</p>
+            <h2 class="my-1 text-2xl font-black text-violet-50">Role-based actions</h2>
+            <p class="m-0 text-sm text-slate-300">Action Card drafts save locally. Add them to the deck to create or open another card.</p>
+          </header>
+          <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="actionCardPending" @select="switchActionCard" />
+          <div v-if="actionCard" class="mb-4 flex flex-wrap items-center gap-3">
+            <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentActionSaved || actionCardPending" @click="saveActionCardToDeck">{{ currentActionSaved ? 'Saved to deck' : 'Save action card to deck' }}</button>
+            <span v-if="!currentActionSaved" class="text-sm text-slate-300">Save this draft to the deck before switching or creating another Action Card.</span>
+          </div>
+          <p v-if="actionCardPending" class="text-sm text-slate-300">Updating Action Card...</p>
+          <ActionCardTemplate
+            v-else-if="actionCard"
+            :details="actionCard"
+            :filters="filters"
+            :selected-filter="selectedFilter"
+            @update="updateActionCard"
+            @error="actionError = $event"
+            @select-filter="selectedFilterId = $event"
+          />
+          <p v-else class="text-sm text-slate-300">Create an Action Card to begin authoring its two sides.</p>
+        </section>
         <PortraitDialog v-if="portraitDialog" :aspect="portraitAspect" :uploads="portraitUploads" @close="portraitDialog = false" @select="selectPortrait" />
       </template>
     </section>

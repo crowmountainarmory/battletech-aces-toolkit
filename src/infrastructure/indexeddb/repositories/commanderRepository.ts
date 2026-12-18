@@ -22,13 +22,13 @@ function transactionToPromise(transaction: IDBTransaction): Promise<void> {
   })
 }
 
-function createExampleCommander(): DeckCommander {
+function createCommander(example = false): DeckCommander {
   const timestamp = new Date().toISOString()
   const commander: CommanderCardDto = {
     id: crypto.randomUUID(),
     type: 'commander',
-    name: 'Alicia Mercer',
-    faction: 'Wolf’s Dragoons',
+    name: example ? 'Alicia Mercer' : '',
+    faction: example ? 'Wolf’s Dragoons' : '',
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -36,65 +36,68 @@ function createExampleCommander(): DeckCommander {
     id: crypto.randomUUID(),
     commanderCardId: commander.id,
     mode: 'A',
-    orders: ['Advance', 'Engage', 'Coordinate'],
-    redTargetFilters: ['Highest Armor', 'Objective'],
-    yellowTargetFilters: ['Lowest TMM', 'Lowest Armor'],
-    blueTargetFilters: ['Highest PV', 'Red Command List'],
-    supportOrders: ['Air Support', 'Medevac', 'Override'],
-    emplacementTargetFilters: ['Objective', 'Rear Armor'],
-    artilleryTargetFilters: ['Highest Structure', 'Lowest Armor'],
-    bspCardTargetFilters: ['Can destroy target', 'Highest Armor Lost'],
-    strategyDecisions: ['Prioritize mobility', 'Coordinate with artillery', 'Protect command line'],
+    orders: example ? ['Advance', 'Engage', 'Coordinate'] : [],
+    redTargetFilters: example ? ['Highest Armor', 'Objective'] : [],
+    yellowTargetFilters: example ? ['Lowest TMM', 'Lowest Armor'] : [],
+    blueTargetFilters: example ? ['Highest PV', 'Red Command List'] : [],
+    supportOrders: example ? ['Air Support', 'Medevac', 'Override'] : [],
+    emplacementTargetFilters: example ? ['Objective', 'Rear Armor'] : [],
+    artilleryTargetFilters: example ? ['Highest Structure', 'Lowest Armor'] : [],
+    bspCardTargetFilters: example ? ['Can destroy target', 'Highest Armor Lost'] : [],
+    strategyDecisions: example ? ['Prioritize mobility', 'Coordinate with artillery', 'Protect command line'] : [],
     createdAt: timestamp,
     updatedAt: timestamp,
   }
   return { commander, mode }
 }
 
-export async function getOrCreateDeckCommander(deckId: string): Promise<DeckCommander> {
+function savedCommanderIds(deck: DeckDto): string[] {
+  return deck.commanderCardIds ?? (deck.commanderCardId ? [deck.commanderCardId] : [])
+}
+
+async function readCommander(transaction: IDBTransaction, id: string): Promise<DeckCommander> {
+  const commander = await requestToPromise(
+    transaction.objectStore(objectStoreNames.commanderCards).get(id) as IDBRequest<CommanderCardDto | undefined>,
+  )
+  const mode = await requestToPromise(
+    transaction.objectStore(objectStoreNames.commanderModes).index('commanderCardId').get(id) as IDBRequest<CommanderModeDto | undefined>,
+  )
+  if (!commander || !mode) throw new Error('The deck’s commander card or mode could not be found.')
+  return { commander, mode }
+}
+
+async function readCommanders(transaction: IDBTransaction, ids: string[]): Promise<DeckCommander[]> {
+  const cards: DeckCommander[] = []
+  for (const id of ids) cards.push(await readCommander(transaction, id))
+  return cards
+}
+
+async function withDeckTransaction<T>(
+  deckId: string,
+  mode: IDBTransactionMode,
+  operation: (deck: DeckDto, transaction: IDBTransaction) => Promise<T>,
+): Promise<T> {
   const database = await openToolkitDatabase()
   try {
     const transaction = database.transaction(
       [objectStoreNames.decks, objectStoreNames.commanderCards, objectStoreNames.commanderModes],
-      'readwrite',
+      mode,
     )
-    const finished = transactionToPromise(transaction).then(
-      () => null,
-      (error: unknown) => error,
-    )
+    const finished = transactionToPromise(transaction).then(() => null, (error: unknown) => error)
     try {
-      const decks = transaction.objectStore(objectStoreNames.decks)
-      const commanders = transaction.objectStore(objectStoreNames.commanderCards)
-      const modes = transaction.objectStore(objectStoreNames.commanderModes)
-      const deck = await requestToPromise(decks.get(deckId) as IDBRequest<DeckDto | undefined>)
+      const deck = await requestToPromise(
+        transaction.objectStore(objectStoreNames.decks).get(deckId) as IDBRequest<DeckDto | undefined>,
+      )
       if (!deck) throw new Error('Deck not found.')
-
-      let result: DeckCommander
-      if (deck.commanderCardId) {
-        const commander = await requestToPromise(
-          commanders.get(deck.commanderCardId) as IDBRequest<CommanderCardDto | undefined>,
-        )
-        const mode = await requestToPromise(
-          modes.index('commanderCardId').get(deck.commanderCardId) as IDBRequest<CommanderModeDto | undefined>,
-        )
-        if (!commander || !mode) throw new Error('The deck’s commander card or mode could not be found.')
-        result = { commander, mode }
-      } else {
-        result = createExampleCommander()
-        commanders.add(result.commander)
-        modes.add(result.mode)
-        decks.put({ ...deck, commanderCardId: result.commander.id })
-      }
-      const transactionError = await finished
-      if (transactionError) throw transactionError
+      const result = await operation(deck, transaction)
+      const error = await finished
+      if (error) throw error
       return result
     } catch (error) {
       try {
         transaction.abort()
       } catch (abortError) {
-        if (!(abortError instanceof DOMException) || abortError.name !== 'InvalidStateError') {
-          throw abortError
-        }
+        if (!(abortError instanceof DOMException) || abortError.name !== 'InvalidStateError') throw abortError
       }
       await finished
       throw error
@@ -102,6 +105,105 @@ export async function getOrCreateDeckCommander(deckId: string): Promise<DeckComm
   } finally {
     database.close()
   }
+}
+
+export async function getOrCreateDeckCommander(deckId: string): Promise<DeckCommander> {
+  return withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
+    const id = deck.workspaceCommanderCardId ?? deck.commanderCardId
+    if (id) return readCommander(transaction, id)
+    const result = createCommander(true)
+    transaction.objectStore(objectStoreNames.commanderCards).add(result.commander)
+    transaction.objectStore(objectStoreNames.commanderModes).add(result.mode)
+    transaction.objectStore(objectStoreNames.decks).put({
+      ...deck, commanderCardIds: [], workspaceCommanderCardId: result.commander.id,
+    })
+    return result
+  })
+}
+
+export async function listDeckCommanders(deckId: string): Promise<DeckCommander[]> {
+  return withDeckTransaction(deckId, 'readonly', (deck, transaction) =>
+    readCommanders(transaction, savedCommanderIds(deck)))
+}
+
+export async function moveDeckCommander(deckId: string, commanderId: string, direction: -1 | 1): Promise<DeckCommander[]> {
+  return withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
+    const ids = [...savedCommanderIds(deck)]
+    const index = ids.indexOf(commanderId)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= ids.length) {
+      throw new Error('The commander’s position changed. Try again.')
+    }
+    ids.splice(index, 1)
+    ids.splice(target, 0, commanderId)
+    const cards = await readCommanders(transaction, ids)
+    transaction.objectStore(objectStoreNames.decks).put({ ...deck, commanderCardIds: ids })
+    return cards
+  })
+}
+
+export async function removeDeckCommander(
+  deckId: string,
+  commanderId: string,
+  workspaceId: string,
+): Promise<{ cards: DeckCommander[]; workspace: DeckCommander | null }> {
+  return withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
+    if ((deck.workspaceCommanderCardId ?? deck.commanderCardId) !== workspaceId) {
+      throw new Error('The workspace commander changed. Reload the deck and try again.')
+    }
+    const ids = [...savedCommanderIds(deck)]
+    const index = ids.indexOf(commanderId)
+    if (index < 0) throw new Error('That commander is no longer in this deck.')
+    ids.splice(index, 1)
+    const cards = await readCommanders(transaction, ids)
+    let workspace: DeckCommander | null = null
+    if (commanderId === workspaceId) {
+      workspace = cards[Math.min(index, cards.length - 1)] ?? createCommander()
+      if (!cards.length) {
+        transaction.objectStore(objectStoreNames.commanderCards).add(workspace.commander)
+        transaction.objectStore(objectStoreNames.commanderModes).add(workspace.mode)
+      }
+    }
+    transaction.objectStore(objectStoreNames.decks).put({
+      ...deck,
+      commanderCardId: deck.commanderCardId === commanderId ? ids[0] ?? null : deck.commanderCardId,
+      commanderCardIds: ids,
+      workspaceCommanderCardId: workspace?.commander.id ?? workspaceId,
+    })
+    return { cards, workspace }
+  })
+}
+
+export async function addWorkspaceCommanderToDeck(deckId: string, commanderId: string): Promise<void> {
+  await withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
+    if ((deck.workspaceCommanderCardId ?? deck.commanderCardId) !== commanderId) {
+      throw new Error('The workspace commander changed. Try again.')
+    }
+    await readCommander(transaction, commanderId)
+    const ids = savedCommanderIds(deck)
+    if (!ids.includes(commanderId)) ids.push(commanderId)
+    transaction.objectStore(objectStoreNames.decks).put({
+      ...deck, commanderCardId: deck.commanderCardId ?? commanderId, commanderCardIds: ids,
+    })
+  })
+}
+
+export async function changeWorkspaceCommander(deckId: string, commanderId?: string): Promise<DeckCommander> {
+  return withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
+    const ids = savedCommanderIds(deck)
+    const currentId = deck.workspaceCommanderCardId ?? deck.commanderCardId
+    if (currentId && !ids.includes(currentId)) throw new Error('Save the current commander to the deck before switching cards.')
+    if (commanderId && !ids.includes(commanderId)) throw new Error('That commander is not in this deck.')
+    const result = commanderId ? await readCommander(transaction, commanderId) : createCommander()
+    if (!commanderId) {
+      transaction.objectStore(objectStoreNames.commanderCards).add(result.commander)
+      transaction.objectStore(objectStoreNames.commanderModes).add(result.mode)
+    }
+    transaction.objectStore(objectStoreNames.decks).put({
+      ...deck, workspaceCommanderCardId: result.commander.id,
+    })
+    return result
+  })
 }
 
 export async function saveDeckCommander({ commander, mode }: DeckCommander, portraits: UploadedPortrait[] = []): Promise<void> {
