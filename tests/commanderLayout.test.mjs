@@ -109,6 +109,19 @@ test('both card faces group name and faction alongside the commander mode', asyn
   assert.equal([...html.matchAll(groupedFields)].length, 2)
 })
 
+test('commander filter groups render custom movement filter icon chains', async () => {
+  const props = cardProps()
+  props.mode.redTargetFilters = ['custom']
+  props.filters = [{ id: 'custom', type: 'movement', label: 'Custom chain', iconName: null, customParts: [
+    { prefix: 'Near ', iconName: 'in_range', postfix: ' target' },
+  ] }]
+  props.selectedFilter = props.filters[0]
+  const html = await renderToString(createSSRApp(CommanderCardTemplate, props))
+  assert.match(html, /aria-label="Add selected filter to Red"/)
+  assert.match(html, /aria-label="Custom chain"/)
+  assert.match(html, /Near .*in_range.* target/)
+})
+
 test('orders and support orders use editable multiline fields', async () => {
   const html = await renderToString(createSSRApp(CommanderCardTemplate, cardProps()))
 

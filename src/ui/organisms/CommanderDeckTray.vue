@@ -11,12 +11,14 @@ defineProps<{
   currentSaved: boolean
   busy: boolean
   portraits: Record<string, string>
+  canPrint?: boolean
 }>()
 const emit = defineEmits<{
   select: [id: string]
   move: [id: string, direction: -1 | 1]
   remove: [id: string]
   portraitError: []
+  printDeck: []
 }>()
 const expanded = ref(false)
 
@@ -27,9 +29,10 @@ function filterLabel(value: string, filters: RuleFilterDto[]): string {
 
 <template>
   <section aria-label="Commander deck tray" class="mb-5 overflow-hidden rounded-xl border border-violet-300/30 bg-slate-950/60">
+    <div class="flex items-center">
     <button
       type="button"
-      class="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-violet-50 hover:bg-violet-500/10"
+      class="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3 text-left text-violet-50 hover:bg-violet-500/10"
       :aria-expanded="expanded"
       aria-controls="commander-deck-cards"
       @click="expanded = !expanded"
@@ -37,6 +40,8 @@ function filterLabel(value: string, filters: RuleFilterDto[]): string {
       <span class="font-bold">Commander cards <span class="ml-1 rounded-full bg-violet-500/30 px-2 py-0.5 text-sm">{{ cards.length }}</span></span>
       <span class="text-sm text-violet-200">{{ expanded ? 'Hide cards' : 'Show cards' }}</span>
     </button>
+    <button type="button" class="mr-3 shrink-0 rounded-lg border border-violet-300/40 px-3 py-1.5 text-sm text-violet-50 hover:bg-violet-500/20 disabled:opacity-50" :disabled="busy || !canPrint" @click="emit('printDeck')">Print deck / Save PDF</button>
+    </div>
     <div v-if="expanded" id="commander-deck-cards" class="border-t border-violet-300/20 p-4">
       <p v-if="!cards.length" class="m-0 text-sm text-slate-300">No commander cards saved to this deck yet.</p>
       <template v-else>

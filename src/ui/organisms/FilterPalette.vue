@@ -57,5 +57,6 @@ function drop(event: DragEvent): void {
         </button>
       </li>
     </ul>
+    <slot />
   </section>
 </template>

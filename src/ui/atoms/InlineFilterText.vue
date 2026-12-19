@@ -3,7 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { effectiveInlineText, inlineTextValue } from '../../application/inlineText'
 import { filterDragType } from '../../application/commanderFilters'
 import type { InlineTextSegment } from '../../infrastructure/indexeddb/dto/card'
-import { displayRuleListItem } from './ruleFilterIcons'
+import { displayCustomPart, displayRuleListItem } from './ruleFilterIcons'
 
 const props = defineProps<{
   label: string
@@ -12,7 +12,7 @@ const props = defineProps<{
   multiline?: boolean
   placeholder?: string
   disabled?: boolean
-  resolveFilter: (data: string) => InlineTextSegment
+  resolveFilter: (data: string) => InlineTextSegment | InlineTextSegment[]
 }>()
 const emit = defineEmits<{
   update: [text: string, segments: InlineTextSegment[]]
@@ -28,10 +28,36 @@ function makeToken(segment: InlineTextSegment): HTMLElement {
   const token = document.createElement('span')
   token.contentEditable = 'false'
   token.className = 'inline-filter'
-  token.setAttribute('role', 'img')
-  token.setAttribute('aria-label', segment.label)
+  if (!segment.customParts || segment.customParts.some((part) => part.iconName)) {
+    token.setAttribute('role', 'img')
+    token.setAttribute('aria-label', segment.label)
+  }
   token.title = segment.label
   tokens.set(token, segment)
+  if (segment.customParts) {
+    for (const part of segment.customParts) {
+      token.append(document.createTextNode(part.prefix))
+      const iconName = part.iconName
+      if (iconName) {
+        const display = displayCustomPart(part)
+        if (display.iconUrl) {
+          const image = document.createElement('img')
+          image.src = display.iconUrl
+          image.alt = iconName
+          image.className = ['red', 'yellow', 'blue'].includes(iconName) ? 'inline-filter-custom-badge' : 'inline-filter-custom-icon'
+          image.addEventListener('error', () => {
+            console.warn(`Unable to render Aces icon "${iconName}" for rule filter "${segment.label}".`)
+            image.replaceWith(document.createTextNode(iconName))
+          })
+          token.append(image)
+        } else {
+          token.append(document.createTextNode(iconName))
+        }
+      }
+      token.append(document.createTextNode(part.postfix))
+    }
+    return token
+  }
   const display = displayRuleListItem(segment, true)
   if (display.iconUrl) {
     const image = document.createElement('img')
@@ -110,9 +136,11 @@ function currentRange(): Range {
 }
 
 function insertNode(node: Node, range: Range): void {
+  const lastNode = node instanceof DocumentFragment ? node.lastChild : node
+  if (!lastNode) throw new Error('There is nothing to insert.')
   range.deleteContents()
   range.insertNode(node)
-  range.setStartAfter(node)
+  range.setStartAfter(lastNode)
   range.collapse(true)
   const selection = window.getSelection()
   selection?.removeAllRanges()
@@ -149,6 +177,7 @@ function dropRange(event: DragEvent): Range {
 }
 
 function allowDrop(event: DragEvent): void {
+  if (props.disabled) return
   if (event.dataTransfer?.types.includes(filterDragType)) {
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
@@ -159,26 +188,44 @@ function allowDrop(event: DragEvent): void {
 
 function drop(event: DragEvent): void {
   event.preventDefault()
+  if (props.disabled) return
   const data = event.dataTransfer?.getData(filterDragType)
   if (!data) {
     const text = event.dataTransfer?.getData('text/plain')
     if (text) insertNode(document.createTextNode(props.multiline ? text : text.replace(/[\r\n]+/g, ' ')), dropRange(event))
     return
   }
+  insertFilter(data, dropRange(event))
+}
+
+function paste(event: ClipboardEvent): void {
+  event.preventDefault()
+  if (props.disabled) return
+  const text = event.clipboardData?.getData('text/plain')
+  if (text) insertNode(document.createTextNode(props.multiline ? text : text.replace(/[\r\n]+/g, ' ')), currentRange())
+}
+
+function insertFilter(data: string, range = currentRange()): void {
+  if (props.disabled) return
   try {
-    const segment = props.resolveFilter(data)
-    insertNode(makeToken(segment), dropRange(event))
+    const result = props.resolveFilter(data)
+    const segments = Array.isArray(result) ? result : [result]
+    const fragment = document.createDocumentFragment()
+    for (const segment of segments) {
+      if (segment.type === 'text') {
+        if (segment.text) fragment.append(document.createTextNode(segment.text))
+      } else {
+        fragment.append(makeToken(segment))
+      }
+    }
+    insertNode(fragment, range)
     emit('error', '')
   } catch (error) {
     emit('error', error instanceof Error ? error.message : 'Unable to insert the filter.')
   }
 }
 
-function paste(event: ClipboardEvent): void {
-  event.preventDefault()
-  const text = event.clipboardData?.getData('text/plain')
-  if (text) insertNode(document.createTextNode(props.multiline ? text : text.replace(/[\r\n]+/g, ' ')), currentRange())
-}
+defineExpose({ insertFilter })
 
 onMounted(() => renderSegments(effectiveInlineText(props.text, props.segments)))
 watch(() => [props.text, props.segments] as const, ([text, segments]) => {
@@ -206,7 +253,7 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
     @keydown.enter="!multiline && !$event.isComposing && $event.preventDefault()"
     @paste="paste"
     @dragover="allowDrop"
-    @drop="drop"
+    @drop.stop="drop"
   ></div>
 </template>
 
@@ -235,15 +282,22 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
 }
 
 .inline-filter-text :deep(.inline-filter-icon),
-.inline-filter-text :deep(.inline-filter-badge) {
+.inline-filter-text :deep(.inline-filter-badge),
+.inline-filter-text :deep(.inline-filter-custom-icon),
+.inline-filter-text :deep(.inline-filter-custom-badge) {
   display: inline-block;
   height: 1em;
   width: 1em;
-  margin-right: 0.25em;
   vertical-align: middle;
 }
 
+.inline-filter-text :deep(.inline-filter-icon),
 .inline-filter-text :deep(.inline-filter-badge) {
+  margin-right: 0.25em;
+}
+
+.inline-filter-text :deep(.inline-filter-badge),
+.inline-filter-text :deep(.inline-filter-custom-badge) {
   width: 2.5em;
 }
 </style>

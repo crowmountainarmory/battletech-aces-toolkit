@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { maxActionCardMovementFilters, maxActionCardOverheatEntries, maxMovementTargetFilters, moveActionCardMovementFilter, resolveActionCardConditionFilter, updateActionCardOrderNumber, updateActionCardRole } from '../../application/actionCards'
 import { insertRuleFilter, maxCommanderGroupFilters, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
-import type { ActionCardDetailsDto, InlineTextSegment, MovementFilterDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
+import type { ActionCardDetailsDto, CustomMovementFilterPart, InlineTextSegment, MovementFilterDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 import InlineTextList from '../atoms/InlineTextList.vue'
@@ -13,6 +13,8 @@ const props = defineProps<{
   filters: RuleFilterDto[]
   selectedFilter: RuleFilterDto | null
   busy?: boolean
+  printSide?: 'movement' | 'combat'
+  saveCustomMovement?: (name: string, parts: CustomMovementFilterPart[]) => Promise<void>
 }>()
 const emit = defineEmits<{
   update: [details: ActionCardDetailsDto]
@@ -170,13 +172,14 @@ function groupItems(field: string): string[] {
 
 function groupType(field: string): RuleFilterType | null {
   if (field === props.details.combatCard.id) return 'combat'
-  if (props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)) return 'combat'
+  if (props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)) return 'movement'
   return movementFilterIds.value.includes(field) ? 'movement' : null
 }
 
 function groupLimit(field: string): number {
   if (field === props.details.combatCard.id) return 1
-  return groupType(field) === 'combat' ? maxMovementTargetFilters : maxCommanderGroupFilters
+  return props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)
+    ? maxMovementTargetFilters : maxCommanderGroupFilters
 }
 
 function updateGroups(groups: Record<string, string[]>): void {
@@ -256,6 +259,17 @@ function dropFilter(field: string, index: number, data: string): void {
   if (groups[drag.field]?.[drag.index] !== drag.value) {
     emit('error', 'The dragged filter changed. Try again.')
     return
+  }
+  if (drag.field !== field) {
+    const filter = props.filters.find((item) => item.id === drag.value)
+    if (!filter) {
+      emit('error', 'The dragged filter is no longer available.')
+      return
+    }
+    if (filter.type !== targetType) {
+      emit('error', `Only ${targetType} filters can be moved here.`)
+      return
+    }
   }
   if (groupType(drag.field) !== targetType) {
     emit('error', `Only ${targetType} filters can be moved here.`)
@@ -346,20 +360,24 @@ function reportError(message: string): void {
 </script>
 
 <template>
-  <section class="grid min-w-0 gap-4">
+  <section class="grid min-w-0 gap-4" :class="{ 'action-print-template': printSide }">
     <div class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(12rem,0.75fr)_minmax(0,1.75fr)]">
       <TabbedFilterPalette
+        v-if="!printSide"
         label="Action Card filter type"
         :filters="filters"
         :selected-id="selectedFilter?.id ?? null"
         :allowed-types="actionFilterTypes"
         default-type="combat"
+        :allow-custom-movement="!!saveCustomMovement"
+        :save-custom-movement="saveCustomMovement"
         description="Drag a filter to a matching Action Card group, or select it and use +. Drag a card filter back here to remove it."
         @select="emit('selectFilter', $event)"
         @drop="dropFilterOnPalette"
       />
       <div class="grid min-w-0 gap-4">
       <article
+        v-if="!printSide || printSide === 'movement'"
         aria-label="Movement side"
         class="action-card-face aspect-[7/5] flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-[#d6b38a]/60 bg-gradient-to-b from-[#8b5e3c] to-[#49301f] p-3 text-[#fff3e0] shadow-lg sm:p-4"
       >
@@ -460,7 +478,7 @@ function reportError(message: string): void {
                 :field="targetFilterField(filter.id)"
                 :items="groupItems(targetFilterField(filter.id))"
                 :filters="filters"
-                :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
+                :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
                 :max-items="maxMovementTargetFilters"
                 hide-heading
                 appearance="light"
@@ -498,6 +516,7 @@ function reportError(message: string): void {
       </article>
 
       <article
+        v-if="!printSide || printSide === 'combat'"
         aria-label="Combat side"
         class="action-card-face aspect-[7/5] flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-red-300/50 bg-gradient-to-b from-[#7f1d1d] to-[#2a0f12] p-3 text-red-50 shadow-lg sm:p-4"
       >

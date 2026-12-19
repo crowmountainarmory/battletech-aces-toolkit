@@ -17,6 +17,7 @@ const props = defineProps<{
   filters: RuleFilterDto[]
   selectedFilter: RuleFilterDto | null
   photoSrc?: string
+  printSide?: 'front' | 'back'
 }>()
 const emit = defineEmits<{
   updateCommander: [patch: Partial<CommanderCardDto>]
@@ -76,7 +77,7 @@ function choosePortrait(event: MouseEvent): void {
 
 <template>
   <article
-    v-for="side in sides"
+    v-for="side in sides.filter(item => !printSide || item.name.toLowerCase() === printSide)"
     :key="side.name"
     :aria-label="`Commander card ${side.name.toLowerCase()}`"
     class="commander-card aspect-[5/7] min-h-0 min-w-0 rounded-2xl border border-violet-300/30 bg-gradient-to-b from-[#11111c] to-[#2a2437] text-violet-50 shadow-lg"

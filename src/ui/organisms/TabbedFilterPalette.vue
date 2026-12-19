@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import type { RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
+import type { CustomMovementFilterPart, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import FilterPalette from './FilterPalette.vue'
+import CustomMovementFilterEditor from './CustomMovementFilterEditor.vue'
 
 const props = withDefaults(defineProps<{
   filters: RuleFilterDto[]
@@ -11,6 +12,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   allowedTypes?: RuleFilterType[]
   defaultType?: RuleFilterType
+  allowCustomMovement?: boolean
+  saveCustomMovement?: (name: string, parts: CustomMovementFilterPart[]) => Promise<void>
 }>(), {
   label: 'Filter type',
   allowedTypes: () => ['combat'],
@@ -22,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const filterType = ref(props.defaultType)
+const editingCustom = ref(false)
 const movementTab = ref<HTMLButtonElement | null>(null)
 const combatTab = ref<HTMLButtonElement | null>(null)
 const idPrefix = useId()
@@ -103,7 +107,12 @@ function selectFilter(id: string): void {
         :filter-types="allowedTypes"
         @select="selectFilter"
         @drop="emit('drop', $event)"
-      />
+      >
+        <div v-if="allowCustomMovement && allowedTypes.includes('movement') && (editingCustom || filterType === 'movement')" v-show="filterType === 'movement'">
+          <button v-if="!editingCustom" type="button" :disabled="disabled" class="mt-2 rounded-lg border border-amber-300/40 px-3 py-2 text-sm text-amber-100 disabled:opacity-50" @click="editingCustom = true">Create custom movement filter</button>
+          <CustomMovementFilterEditor v-else-if="saveCustomMovement" :filters="filters" :save="saveCustomMovement" @close="editingCustom = false" />
+        </div>
+      </FilterPalette>
     </div>
   </div>
 </template>

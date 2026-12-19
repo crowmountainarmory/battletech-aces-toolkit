@@ -1,5 +1,5 @@
 import { acesIconNames } from '../../infrastructure/indexeddb/dto/acesIcon'
-import type { RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { CustomMovementFilterPart, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import { defaultRuleFilterSeeds } from '../../infrastructure/indexeddb/seeds/ruleFilters'
 
 const iconFiles = import.meta.glob<string>(['../../assets/aces_icons/*.svg', '!../../assets/aces_icons/Aces Icons.svg'], {
@@ -8,13 +8,17 @@ const iconFiles = import.meta.glob<string>(['../../assets/aces_icons/*.svg', '!.
   import: 'default',
 })
 
-export type RuleListItem = string | Pick<RuleFilterDto, 'label' | 'iconName'>
+export type RuleListItem = string | Pick<RuleFilterDto, 'label' | 'iconName' | 'customParts'>
 
 export interface DisplayRuleListItem {
   label: string
   originalLabel: string
   iconUrl?: string
   iconName?: string
+}
+
+export function displayCustomPart(part: CustomMovementFilterPart): DisplayRuleListItem {
+  return displayRuleListItem({ label: '', iconName: part.iconName }, true)
 }
 
 export function displayRuleListItem(item: RuleListItem, isRuleFilter: boolean): DisplayRuleListItem {

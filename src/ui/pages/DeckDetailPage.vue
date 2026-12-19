@@ -1,25 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { createDebouncedSave } from '../../application/debouncedSave'
+import { createCustomMovementFilter } from '../../application/customMovementFilters'
+import { snapshotCommanderMode, snapshotInlineSegments } from '../../application/inlineText'
+import { buildDeckPrintPages } from '../../application/deckPrint'
+import type { DeckPrintPage } from '../../application/deckPrint'
 import { bundledPortraits } from '../../application/portraits'
-import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, CustomMovementFilterPart, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
 import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
 import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
-import { listAllRuleFilters } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
+import { listAllRuleFilters, saveCustomMovementFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
 import CommanderDeckTray from '../organisms/CommanderDeckTray.vue'
 import ActionCardTemplate from '../organisms/ActionCardTemplate.vue'
 import ActionCardDeckTray from '../organisms/ActionCardDeckTray.vue'
+import DeckPrint from '../organisms/DeckPrint.vue'
 import TabbedFilterPalette from '../organisms/TabbedFilterPalette.vue'
 import PortraitDialog from '../organisms/PortraitDialog.vue'
+import { overflowingPrintArea } from '../printOverflow'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
@@ -31,6 +37,10 @@ const savedActionCards = ref<ActionCardDetailsDto[]>([])
 const trayPortraits = ref<Record<string, string>>({})
 const cardActionPending = ref(false)
 const actionCardPending = ref(false)
+const printPending = ref(false)
+const printPages = ref<DeckPrintPage[]>([])
+const printPortraits = ref<Record<string, string>>({})
+const printUrls: string[] = []
 const filters = ref<RuleFilterDto[]>([])
 const selectedFilterId = ref<string | null>(null)
 const isLoading = ref(true)
@@ -74,6 +84,75 @@ const selectedFilter = computed(() =>
 )
 const currentSaved = computed(() => savedCommanders.value.some((card) => card.commander.id === commander.value?.id))
 const currentActionSaved = computed(() => !actionCard.value || savedActionCards.value.some((card) => card.actionCard.id === actionCard.value?.actionCard.id))
+const canPrint = computed(() => savedCommanders.value.length + savedActionCards.value.length > 0)
+
+async function createMovementFilter(name: string, parts: CustomMovementFilterPart[]): Promise<void> {
+  const filter = createCustomMovementFilter(name, parts)
+  await saveCustomMovementFilter(filter)
+  filters.value = [...filters.value, filter].sort((left, right) => left.label.localeCompare(right.label))
+  selectedFilterId.value = filter.id
+}
+
+function finishPrinting(): void {
+  window.removeEventListener('afterprint', finishPrinting)
+  printPages.value = []
+  printPortraits.value = {}
+  for (const url of printUrls.splice(0)) URL.revokeObjectURL(url)
+  printPending.value = false
+}
+
+async function printDeck(): Promise<void> {
+  if (!deckId.value || !canPrint.value || cardActionPending.value || actionCardPending.value || printPending.value) return
+  printPending.value = true
+  actionError.value = ''
+  try {
+    await Promise.all([saves.flush(), actionCardSaves.flush()])
+    if (saveError.value || actionCardSaveError.value) {
+      finishPrinting()
+      return
+    }
+    const [commanders, actions] = await Promise.all([listDeckCommanders(deckId.value), listActionCards(deckId.value)])
+    const pages = buildDeckPrintPages(commanders, actions)
+    if (!pages.length) throw new Error('There are no saved cards in this deck to print.')
+    const portraits: Record<string, string> = {}
+    for (const { commander: card } of commanders) {
+      const portrait = card.portrait
+      if (!portrait) continue
+      if (portrait.source === 'bundled') {
+        const bundled = bundledPortraits.find((item) => item.id === portrait.id)
+        if (!bundled) throw new Error('A saved commander’s bundled portrait is unavailable.')
+        portraits[card.id] = bundled.url
+      } else {
+        const upload = await getUploadedPortrait(portrait.id)
+        if (!upload) throw new Error('A saved commander’s uploaded portrait is missing from this browser.')
+        const url = URL.createObjectURL(upload.image)
+        printUrls.push(url)
+        portraits[card.id] = url
+      }
+    }
+    printPortraits.value = portraits
+    printPages.value = pages
+    await nextTick()
+    await document.fonts.ready
+    const root = document.querySelector('.deck-print-root')
+    if (!root) throw new Error('The printable deck could not be prepared.')
+    await Promise.all([
+      ...[...root.querySelectorAll('img')].map((image) => image.decode()),
+      ...Object.values(portraits).map((src) => {
+        const image = new Image()
+        image.src = src
+        return image.decode()
+      }),
+    ])
+    const overflow = overflowingPrintArea(root)
+    if (overflow) throw new Error(`${overflow} contains more content than fits on a printed card. Shorten the text or reduce the filters before printing.`)
+    window.addEventListener('afterprint', finishPrinting, { once: true })
+    window.print()
+  } catch (error) {
+    finishPrinting()
+    actionError.value = error instanceof Error ? error.message : 'Unable to print this deck.'
+  }
+}
 
 async function loadDeck(id: string): Promise<void> {
   const revision = ++loadRevision
@@ -125,9 +204,13 @@ function snapshotActionCard(details: ActionCardDetailsDto): ActionCardDetailsDto
       ...details.combatCard,
       overheat: [...details.combatCard.overheat],
       overheatInlineText: details.combatCard.overheatInlineText?.map((segments) =>
-        segments?.map((segment) => ({ ...segment })) ?? null),
+        segments ? snapshotInlineSegments(segments) : null),
     },
-    movementFilters: details.movementFilters.map((filter) => ({ ...filter, targetFilterIds: [...filter.targetFilterIds] })),
+    movementFilters: details.movementFilters.map((filter) => ({
+      ...filter,
+      targetFilterIds: [...filter.targetFilterIds],
+      conditionInlineText: filter.conditionInlineText && snapshotInlineSegments(filter.conditionInlineText),
+    })),
     movementFilterActions: Object.fromEntries(Object.entries(details.movementFilterActions)
       .map(([id, filters]) => [id, [...filters]])),
   }
@@ -192,7 +275,6 @@ async function switchActionCard(id: string): Promise<void> {
 
 function saveChanges(): void {
   if (!commander.value || !mode.value) return
-  const currentMode = mode.value
   const snapshot = {
     commander: {
       ...commander.value,
@@ -201,25 +283,7 @@ function saveChanges(): void {
         crop: commander.value.portrait.crop && { ...commander.value.portrait.crop },
       },
     },
-    mode: {
-      ...currentMode,
-      orders: [...currentMode.orders],
-      redTargetFilters: [...currentMode.redTargetFilters],
-      yellowTargetFilters: [...currentMode.yellowTargetFilters],
-      blueTargetFilters: [...currentMode.blueTargetFilters],
-      supportOrders: [...currentMode.supportOrders],
-      emplacementTargetFilters: [...currentMode.emplacementTargetFilters],
-      artilleryTargetFilters: [...currentMode.artilleryTargetFilters],
-      bspCardTargetFilters: [...currentMode.bspCardTargetFilters],
-      strategyDecisions: [...currentMode.strategyDecisions],
-      inlineText: currentMode.inlineText && {
-        orders: currentMode.inlineText.orders?.map((segment) => ({ ...segment })),
-        supportOrders: currentMode.inlineText.supportOrders?.map((segment) => ({ ...segment })),
-        strategyDecisions: currentMode.inlineText.strategyDecisions?.map(
-          (segments) => segments?.map((segment) => ({ ...segment })) ?? null,
-        ),
-      },
-    },
+    mode: snapshotCommanderMode(mode.value),
   }
   const revision = ++saveRevision
   const index = savedCommanders.value.findIndex((card) => card.commander.id === snapshot.commander.id)
@@ -481,7 +545,7 @@ function removeFilter(field: CommanderFilterField, index: number): void {
 watch(deckId, (id) => { void loadDeck(id) }, { immediate: true })
 
 async function allowNavigation(): Promise<boolean> {
-  if (cardActionPending.value || actionCardPending.value) return false
+  if (cardActionPending.value || actionCardPending.value || printPending.value) return false
   await Promise.all([saves.flush(), actionCardSaves.flush()])
   return !saveError.value && !actionCardSaveError.value
 }
@@ -493,11 +557,14 @@ function warnBeforeUnload(event: BeforeUnloadEvent): void {
 onBeforeRouteLeave(allowNavigation)
 onBeforeRouteUpdate(allowNavigation)
 onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  finishPrinting()
+})
 </script>
 
 <template>
-  <main class="min-h-screen px-4 py-8 md:px-8">
+  <main class="min-h-screen px-4 py-8 md:px-8" :inert="printPending || undefined">
     <section class="mx-auto w-full max-w-7xl">
       <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -523,7 +590,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
           <p v-if="actionError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">{{ actionError }}</p>
         </div>
 
-        <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
+        <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @print-deck="printDeck" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
         <div class="mb-4 flex flex-wrap items-center gap-3">
           <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentSaved || cardActionPending" @click="saveToDeck">{{ currentSaved ? 'Saved to deck' : 'Save commander to deck' }}</button>
           <button type="button" class="rounded-lg border border-violet-300/40 px-4 py-2 text-sm text-violet-50 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">New commander</button>
@@ -538,6 +605,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             :selected-id="selectedFilterId"
             :allowed-types="['movement', 'combat']"
             default-type="combat"
+            allow-custom-movement
+            :save-custom-movement="createMovementFilter"
             @select="selectedFilterId = selectedFilterId === $event ? null : $event"
             @drop="dropFilterOnPalette"
           />
@@ -563,7 +632,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             <h2 class="my-1 text-2xl font-black text-violet-50">Role-based actions</h2>
             <p class="m-0 text-sm text-slate-300">Action Card drafts save locally. Add them to the deck to create or open another card.</p>
           </header>
-          <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="actionCardPending" @select="switchActionCard" />
+          <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @print-deck="printDeck" />
           <div v-if="actionCard" class="mb-4 flex flex-wrap items-center gap-3">
             <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentActionSaved || actionCardPending" @click="saveActionCardToDeck">{{ currentActionSaved ? 'Saved to deck' : 'Save action card to deck' }}</button>
             <span v-if="!currentActionSaved" class="text-sm text-slate-300">Save this draft to the deck before switching or creating another Action Card.</span>
@@ -574,6 +643,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
             :details="actionCard"
             :filters="filters"
             :selected-filter="selectedFilter"
+            :save-custom-movement="createMovementFilter"
             @update="updateActionCard"
             @error="actionError = $event"
             @select-filter="selectedFilterId = $event"
@@ -584,4 +654,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
       </template>
     </section>
   </main>
+  <Teleport to="body">
+    <DeckPrint v-if="printPages.length" :pages="printPages" :filters="filters" :portraits="printPortraits" />
+  </Teleport>
 </template>

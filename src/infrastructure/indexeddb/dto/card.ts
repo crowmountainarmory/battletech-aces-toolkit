@@ -76,7 +76,13 @@ export interface CommanderPortrait {
 
 export type InlineTextSegment =
   | { type: 'text'; text: string }
-  | { type: 'filter'; filterId: string | null; label: string; iconName: AcesIconName | null }
+  | { type: 'filter'; filterId: string | null; label: string; iconName: AcesIconName | null; customParts?: CustomMovementFilterPart[] }
+
+export interface CustomMovementFilterPart {
+  prefix: string
+  iconName: AcesIconName | null
+  postfix: string
+}
 
 export interface CommanderInlineText {
   orders?: InlineTextSegment[]
@@ -109,6 +115,7 @@ export interface RuleFilterDto {
   label: string
   description: string | null
   iconName: AcesIconName | null
+  customParts?: CustomMovementFilterPart[]
   createdAt: string
   updatedAt: string
 }

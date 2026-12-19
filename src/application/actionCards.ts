@@ -20,6 +20,18 @@ export function normalizeActionCardRole(role: string): string {
   return role.trim().replace(/\s+/g, ' ')
 }
 
+export function groupActionCards(cards: ActionCardDetailsDto[]): { role: string; cards: ActionCardDetailsDto[] }[] {
+  const grouped = new Map<string, { role: string; cards: ActionCardDetailsDto[] }>()
+  for (const card of cards) {
+    const role = normalizeActionCardRole(card.actionCard.role) || 'Unnamed role'
+    const key = role.toLocaleLowerCase()
+    const group = grouped.get(key)
+    if (group) group.cards.push(card)
+    else grouped.set(key, { role, cards: [card] })
+  }
+  return [...grouped.values()]
+}
+
 export function updateActionCardRole(details: ActionCardDetailsDto, role: string): ActionCardDetailsDto {
   return {
     ...details,
@@ -69,6 +81,7 @@ export function resolveActionCardConditionFilter(
     filterId: filter.id,
     label: filter.label,
     iconName: filter.iconName,
+    ...(filter.customParts ? { customParts: filter.customParts.map((part) => ({ ...part })) } : {}),
   }
 }
 

@@ -95,7 +95,7 @@ async function readActionCard(
         transaction.objectStore(objectStoreNames.ruleFilters)
           .get(targetFilterId) as IDBRequest<RuleFilterDto | undefined>,
       )
-      if (!target || target.type !== 'combat') {
+      if (!target || (target.type !== 'movement' && target.type !== 'combat')) {
         throw new Error('A saved movement target filter is unavailable or has the wrong type.')
       }
     }
@@ -329,21 +329,24 @@ export async function saveActionCard(input: ActionCardDetailsDto): Promise<Actio
       }
     }
 
-    for (const targetFilterId of new Set(details.movementFilters.flatMap((filter) => filter.targetFilterIds))) {
-      const target = await requestToPromise(
-        transaction.objectStore(objectStoreNames.ruleFilters)
-          .get(targetFilterId) as IDBRequest<RuleFilterDto | undefined>,
-      )
-      if (!target || target.type !== 'combat') {
-        throw new Error('The selected movement target filter is unavailable or has the wrong type.')
-      }
-    }
-
     const oldFilters = await requestToPromise(
       transaction.objectStore(objectStoreNames.movementFilters)
         .index('movementCardId')
         .getAll(details.movementCard.id) as IDBRequest<MovementFilterDto[]>,
     )
+    for (const filter of details.movementFilters) {
+      const oldFilter = oldFilters.find((old) => old.id === filter.id)
+      const oldTargets = oldFilter ? normalizeMovementFilter(oldFilter).targetFilterIds : []
+      for (const targetFilterId of filter.targetFilterIds) {
+        const target = await requestToPromise(
+          transaction.objectStore(objectStoreNames.ruleFilters)
+            .get(targetFilterId) as IDBRequest<RuleFilterDto | undefined>,
+        )
+        if (!target || (target.type !== 'movement' && !(target.type === 'combat' && oldTargets.includes(targetFilterId)))) {
+          throw new Error('The selected movement target filter is unavailable or has the wrong type.')
+        }
+      }
+    }
     const retainedFilterIds = new Set(details.movementFilters.map((filter) => filter.id))
     const removedFilters = oldFilters.filter((filter) => !retainedFilterIds.has(filter.id))
     const actionsByFilter = await Promise.all(oldFilters.map((filter) =>

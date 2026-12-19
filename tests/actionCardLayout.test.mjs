@@ -191,7 +191,7 @@ test('combat filter occupies the left half above the bottom overheat section', a
 test('target filter zones use light styling without a heading and retain add controls', async () => {
   const details = draft()
   details.movementFilters[0].targetFilterIds = ['armor']
-  const html = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
+  const html = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[1] }))
 
   assert.match(html, /<section class="[^"]*bg-\[#e6c9a5\][^"]*" aria-label="aggressive target filters"/)
   assert.doesNotMatch(html, />Target filter<\/h4>/)
@@ -199,10 +199,10 @@ test('target filter zones use light styling without a heading and retain add con
   assert.match(html, /bg-white\/35 text-black/)
 })
 
-test('movement target zones accept combat filters and reject movement filters', async () => {
-  const second = { ...filters[0], id: 'armor-2' }
-  const third = { ...filters[0], id: 'armor-3' }
-  const props = { details: draft(), filters: [...filters, second, third], selectedFilter: filters[0] }
+test('movement target zones accept movement filters and reject combat filters', async () => {
+  const second = { ...filters[1], id: 'walk-2' }
+  const third = { ...filters[1], id: 'walk-3' }
+  const props = { details: draft(), filters: [...filters, second, third], selectedFilter: filters[1] }
   const emitted = []
   let editor
   await renderToString(createSSRApp({
@@ -215,13 +215,13 @@ test('movement target zones accept combat filters and reject movement filters', 
   const target = `target:${props.details.movementFilters[0].id}`
   editor.addSelectedFilter(target)
   props.details = emitted.find(([event]) => event === 'update')[1]
-  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['armor'])
-  assert.deepEqual(editor.groupItems(target), ['armor'])
+  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['walk'])
+  assert.deepEqual(editor.groupItems(target), ['walk'])
 
   emitted.length = 0
-  editor.dropFilter(target, 0, JSON.stringify({ kind: 'library', filterId: 'walk' }))
-  assert.match(emitted[0][1], /only combat filters/i)
-  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['armor'])
+  editor.dropFilter(target, 0, JSON.stringify({ kind: 'library', filterId: 'armor' }))
+  assert.match(emitted[0][1], /only movement filters/i)
+  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['walk'])
 
   emitted.length = 0
   editor.removeFilter(target, 0)
@@ -229,20 +229,59 @@ test('movement target zones accept combat filters and reject movement filters', 
   assert.deepEqual(props.details.movementFilters[0].targetFilterIds, [])
 
   emitted.length = 0
-  editor.dropFilter(target, 0, JSON.stringify({ kind: 'library', filterId: 'armor' }))
+  editor.dropFilter(target, 0, JSON.stringify({ kind: 'library', filterId: 'walk' }))
   props.details = emitted.find(([event]) => event === 'update')[1]
-  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['armor'])
+  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['walk'])
   emitted.length = 0
-  editor.dropFilter(target, 1, JSON.stringify({ kind: 'library', filterId: 'armor-2' }))
+  editor.dropFilter(target, 1, JSON.stringify({ kind: 'library', filterId: 'walk-2' }))
   props.details = emitted.find(([event]) => event === 'update')[1]
-  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['armor', 'armor-2'])
+  assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['walk', 'walk-2'])
   emitted.length = 0
-  editor.dropFilter(target, 2, JSON.stringify({ kind: 'library', filterId: 'armor-3' }))
+  editor.dropFilter(target, 2, JSON.stringify({ kind: 'library', filterId: 'walk-3' }))
   assert.equal(emitted.some(([event]) => event === 'update'), false)
   assert.ok(emitted.some(([event]) => event === 'error'))
   emitted.length = 0
   editor.moveFilter(target, 1, 0)
-  assert.deepEqual(emitted.find(([event]) => event === 'update')[1].movementFilters[0].targetFilterIds, ['armor-2', 'armor'])
+  assert.deepEqual(emitted.find(([event]) => event === 'update')[1].movementFilters[0].targetFilterIds, ['walk-2', 'walk'])
+})
+
+test('legacy combat targets can be reordered but not moved to a different movement group', async () => {
+  const details = draft()
+  details.movementFilters[0].targetFilterIds = ['armor', 'walk']
+  const props = { details, filters, selectedFilter: null }
+  const emitted = []
+  let editor
+  await renderToString(createSSRApp({
+    setup() {
+      editor = ActionCardTemplate.setup(props, { emit: (...args) => emitted.push(args), expose() {} })
+      return () => h('div')
+    },
+  }))
+  const target = `target:${details.movementFilters[0].id}`
+  editor.dropFilter(target, 2, JSON.stringify({ kind: 'card', field: target, index: 0, value: 'armor' }))
+  assert.deepEqual(emitted.find(([event]) => event === 'update')[1].movementFilters[0].targetFilterIds, ['walk', 'armor'])
+  emitted.length = 0
+  editor.dropFilter(details.movementFilters[1].id, 0, JSON.stringify({ kind: 'card', field: target, index: 0, value: 'armor' }))
+  assert.match(emitted[0][1], /only movement filters/i)
+})
+
+test('moving an action into a full movement target group respects the two-filter limit', async () => {
+  const details = draft()
+  details.movementFilters[0].targetFilterIds = ['walk', 'walk-2']
+  details.movementFilterActions[details.movementFilters[1].id] = ['walk-3']
+  const props = { details, filters: [...filters, { ...filters[1], id: 'walk-2' }, { ...filters[1], id: 'walk-3' }], selectedFilter: null }
+  const emitted = []
+  let editor
+  await renderToString(createSSRApp({
+    setup() {
+      editor = ActionCardTemplate.setup(props, { emit: (...args) => emitted.push(args), expose() {} })
+      return () => h('div')
+    },
+  }))
+  const source = details.movementFilters[1].id
+  editor.dropFilter(`target:${details.movementFilters[0].id}`, 2, JSON.stringify({ kind: 'card', field: source, index: 0, value: 'walk-3' }))
+  assert.match(emitted[0][1], /at most 2 filters/i)
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
 })
 
 test('movement and overheat add controls enforce their four-entry limits', async () => {

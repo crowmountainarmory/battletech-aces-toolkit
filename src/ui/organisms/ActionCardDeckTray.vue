@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { groupActionCards } from '../../application/actionCards'
 import type { ActionCardDetailsDto, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 
 const props = defineProps<{
@@ -8,20 +9,11 @@ const props = defineProps<{
   currentId: string
   currentSaved: boolean
   busy: boolean
+  canPrint?: boolean
 }>()
-const emit = defineEmits<{ select: [id: string] }>()
+const emit = defineEmits<{ select: [id: string]; printDeck: [] }>()
 const expanded = ref(false)
-const groups = computed(() => {
-  const grouped = new Map<string, { role: string; cards: ActionCardDetailsDto[] }>()
-  for (const card of props.cards) {
-    const role = card.actionCard.role.trim() || 'Unnamed role'
-    const key = role.toLocaleLowerCase()
-    const group = grouped.get(key)
-    if (group) group.cards.push(card)
-    else grouped.set(key, { role, cards: [card] })
-  }
-  return [...grouped.values()]
-})
+const groups = computed(() => groupActionCards(props.cards))
 
 function filterLabel(id: string): string {
   return props.filters.find((filter) => filter.id === id)?.label ?? id
@@ -34,10 +26,13 @@ function orderNumber(card: ActionCardDetailsDto): string {
 
 <template>
   <section aria-label="Action Card deck tray" class="mb-5 overflow-hidden rounded-xl border border-amber-300/30 bg-slate-950/60">
-    <button type="button" class="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-amber-50 hover:bg-amber-500/10" :aria-expanded="expanded" aria-controls="action-deck-cards" @click="expanded = !expanded">
+    <div class="flex items-center">
+    <button type="button" class="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3 text-left text-amber-50 hover:bg-amber-500/10" :aria-expanded="expanded" aria-controls="action-deck-cards" @click="expanded = !expanded">
       <span class="font-bold">Action cards <span class="ml-1 rounded-full bg-amber-700/60 px-2 py-0.5 text-sm">{{ cards.length }}</span></span>
       <span class="text-sm text-amber-200">{{ expanded ? 'Hide cards' : 'Show cards' }}</span>
     </button>
+    <button type="button" class="mr-3 shrink-0 rounded-lg border border-amber-300/40 px-3 py-1.5 text-sm text-amber-50 hover:bg-amber-500/20 disabled:opacity-50" :disabled="busy || !canPrint" @click="emit('printDeck')">Print deck / Save PDF</button>
+    </div>
     <div v-if="expanded" id="action-deck-cards" class="border-t border-amber-300/20 p-4">
       <p v-if="!cards.length" class="m-0 text-sm text-slate-300">No Action Cards saved to this deck yet.</p>
       <template v-else>

@@ -30,6 +30,10 @@ function displayItem(value: string): string | RuleFilterDto {
     ?? value
 }
 
+function isCustomFilter(value: string): boolean {
+  return !!props.filters.find((filter) => filter.id === value)?.customParts
+}
+
 function startDragging(event: DragEvent, index: number, value: string): void {
   const payload: FilterDrag<string> = { kind: 'card', field: props.field, index, value }
   event.dataTransfer?.setData(filterDragType, JSON.stringify(payload))
@@ -88,15 +92,15 @@ function positionControls(event: Event, index: number): void {
         v-for="(item, index) in items"
         :key="`${index}-${item}`"
         draggable="true"
-        class="group relative h-6 max-w-full cursor-grab rounded px-1 py-0.5 text-xs active:cursor-grabbing"
-        :class="appearance === 'light' ? 'bg-white/35 text-black' : 'bg-white/5 text-violet-50'"
+        class="group relative max-w-full cursor-grab rounded px-1 py-0.5 text-xs active:cursor-grabbing"
+        :class="[appearance === 'light' ? 'bg-white/35 text-black' : 'bg-white/5 text-violet-50', isCustomFilter(item) ? 'min-h-6' : 'h-6']"
         @mouseenter="positionControls($event, index)"
         @focusin="positionControls($event, index)"
         @dragstart="startDragging($event, index, item)"
         @dragover.prevent
         @drop.stop.prevent="drop($event, index)"
       >
-        <span class="block truncate" :title="typeof displayItem(item) === 'string' ? item : undefined">
+        <span class="block" :class="isCustomFilter(item) ? 'break-words' : 'truncate'" :title="typeof displayItem(item) === 'string' ? item : undefined">
           <RuleFilterItem :item="displayItem(item)" rule-filters />
         </span>
         <div

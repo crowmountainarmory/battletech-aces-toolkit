@@ -233,7 +233,7 @@ class FakeDatabase {
   }
 
   transaction(storeNames) {
-    return new FakeTransaction(this, storeNames)
+    return new FakeTransaction(this, typeof storeNames === 'string' ? [storeNames] : storeNames)
   }
 
   close() {}
@@ -263,18 +263,23 @@ let server
 let repository
 let fakeIndexedDB
 let databaseModule
+let filterRepository
+let createCustomMovementFilter
 
 before(async () => {
   fakeIndexedDB = new FakeIndexedDB()
   globalThis.indexedDB = fakeIndexedDB
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   repository = await server.ssrLoadModule('/src/infrastructure/indexeddb/repositories/actionCardRepository.ts')
+  filterRepository = await server.ssrLoadModule('/src/infrastructure/indexeddb/repositories/ruleFilterRepository.ts')
+  ;({ createCustomMovementFilter } = await server.ssrLoadModule('/src/application/customMovementFilters.ts'))
   databaseModule = await server.ssrLoadModule('/src/infrastructure/indexeddb/database.ts')
   const database = await databaseModule.openToolkitDatabase()
   database.close()
   fakeIndexedDB.database.stores.get('decks').records.set('deck-1', { id: 'deck-1' })
   fakeIndexedDB.database.stores.get('decks').records.set('deck-2', { id: 'deck-2' })
   fakeIndexedDB.database.stores.get('decks').records.set('deck-3', { id: 'deck-3' })
+  fakeIndexedDB.database.stores.get('decks').records.set('custom-deck', { id: 'custom-deck' })
 })
 
 after(async () => {
@@ -323,10 +328,10 @@ test('saving an Action Card persists at most one combat-filter link and can clea
   await repository.addWorkspaceActionCardToDeck('deck-1', created.actionCard.id)
   const stores = fakeIndexedDB.database.stores
   const combatFilter = [...stores.get('ruleFilters').records.values()].find((filter) => filter.type === 'combat')
-  const secondCombatFilter = { ...combatFilter, id: 'target-combat-filter' }
-  stores.get('ruleFilters').records.set(secondCombatFilter.id, secondCombatFilter)
   const movementFilter = { ...combatFilter, id: 'movement-filter', type: 'movement' }
   stores.get('ruleFilters').records.set(movementFilter.id, movementFilter)
+  const secondMovementFilter = { ...movementFilter, id: 'second-movement-filter' }
+  stores.get('ruleFilters').records.set(secondMovementFilter.id, secondMovementFilter)
   assert.ok(combatFilter)
 
   const saved = await repository.saveActionCard({
@@ -336,7 +341,7 @@ test('saving an Action Card persists at most one combat-filter link and can clea
     combatCard: { ...created.combatCard, defaultOrderNumber: 7, overheat: ['Hold fire until heat drops'] },
     movementFilters: created.movementFilters.map((filter, index) => index === 0 ? {
       ...filter,
-      targetFilterIds: [combatFilter.id, secondCombatFilter.id],
+      targetFilterIds: [movementFilter.id, secondMovementFilter.id],
       condition: `Inside ${movementFilter.label}`,
       conditionInlineText: [
         { type: 'text', text: 'Inside ' },
@@ -355,7 +360,7 @@ test('saving an Action Card persists at most one combat-filter link and can clea
   assert.equal(loaded.combatFilterId, combatFilter.id)
   assert.equal(loaded.movementCard.defaultOrderNumber, 12)
   assert.equal(loaded.combatCard.defaultOrderNumber, 7)
-  assert.deepEqual(loaded.movementFilters[0].targetFilterIds, [combatFilter.id, secondCombatFilter.id])
+  assert.deepEqual(loaded.movementFilters[0].targetFilterIds, [movementFilter.id, secondMovementFilter.id])
   assert.equal(loaded.movementFilters[0].condition, `Inside ${movementFilter.label}`)
   assert.deepEqual(loaded.movementFilters[0].conditionInlineText, [
     { type: 'text', text: 'Inside ' },
@@ -373,18 +378,15 @@ test('saving an Action Card persists at most one combat-filter link and can clea
   assert.equal(stores.get('movementFilterActions').records.size, 0)
 })
 
-test('movement target filters reject movement filters without changing saved data', async () => {
+test('movement target filters reject new combat filters without changing saved data', async () => {
   const created = await repository.createActionCard('deck-1', 'Target validation')
   await repository.addWorkspaceActionCardToDeck('deck-1', created.actionCard.id)
   const stores = fakeIndexedDB.database.stores
   const combatFilter = [...stores.get('ruleFilters').records.values()].find((filter) => filter.type === 'combat')
-  const movementFilter = { ...combatFilter, id: 'target-movement-filter', type: 'movement' }
-  stores.get('ruleFilters').records.set(movementFilter.id, movementFilter)
-
   await assert.rejects(repository.saveActionCard({
     ...created,
     movementFilters: created.movementFilters.map((filter, index) =>
-      index === 0 ? { ...filter, targetFilterIds: [movementFilter.id] } : filter),
+      index === 0 ? { ...filter, targetFilterIds: [combatFilter.id] } : filter),
   }), /target filter/i)
   const loaded = (await repository.listActionCards('deck-1')).find((card) => card.actionCard.id === created.actionCard.id)
   assert.deepEqual(loaded.movementFilters[0].targetFilterIds, [])
@@ -420,6 +422,12 @@ test('legacy single target is retained when loading and saving', async () => {
   await repository.saveActionCard(loaded)
   assert.deepEqual(store.records.get(legacy.id).targetFilterIds, [combatFilter.id])
   assert.equal(Object.hasOwn(store.records.get(legacy.id), 'targetFilterId'), false)
+  await assert.rejects(repository.saveActionCard({
+    ...loaded,
+    movementFilters: loaded.movementFilters.map((filter, index) =>
+      index === 1 ? { ...filter, targetFilterIds: [combatFilter.id] } : filter),
+  }), /target filter/i)
+  assert.deepEqual(store.records.get(legacy.id).targetFilterIds, [combatFilter.id])
 })
 
 test('switching cards protects drafts and restores a saved workspace after reopening', async () => {
@@ -451,4 +459,27 @@ test('legacy decks without an Action Card workspace open their first linked card
   const deck = decks.get('deck-3')
   delete deck.workspaceActionCardId
   assert.equal((await repository.getWorkspaceActionCard('deck-3')).actionCard.id, (await repository.listActionCards('deck-3'))[0].actionCard.id)
+})
+
+test('custom movement filters persist and can be used only in movement action groups', async () => {
+  const parts = [{ prefix: 'Near ', iconName: 'in_range', postfix: ' target' }, { prefix: ' and ', iconName: 'target', postfix: '' }]
+  const filter = createCustomMovementFilter('Custom range', parts, 'custom-filter', '2026-01-01')
+  const textFilter = createCustomMovementFilter('Custom text', [{ prefix: 'Stay behind cover', iconName: null, postfix: '' }], 'text-filter', '2026-01-01')
+  await filterRepository.saveCustomMovementFilter(filter)
+  await filterRepository.saveCustomMovementFilter(textFilter)
+  assert.deepEqual((await filterRepository.listAllRuleFilters()).find((item) => item.id === filter.id), filter)
+  assert.deepEqual((await filterRepository.listAllRuleFilters()).find((item) => item.id === textFilter.id), textFilter)
+  const card = await repository.createActionCard('custom-deck', 'Custom role')
+  card.movementFilterActions[card.movementFilters[0].id] = [filter.id]
+  card.movementFilters[0].targetFilterIds = [filter.id, textFilter.id]
+  await repository.saveActionCard(card)
+  const loaded = await repository.getWorkspaceActionCard('custom-deck')
+  assert.deepEqual(loaded.movementFilterActions[card.movementFilters[0].id], [filter.id])
+  assert.deepEqual(loaded.movementFilters[0].targetFilterIds, [filter.id, textFilter.id])
+  card.combatFilterId = filter.id
+  await assert.rejects(repository.saveActionCard(card), /combat/i)
+  await assert.rejects(filterRepository.saveCustomMovementFilter({ ...filter, type: 'combat' }), /movement/i)
+  fakeIndexedDB.database.failNextWriteTo = 'ruleFilters'
+  await assert.rejects(filterRepository.saveCustomMovementFilter(createCustomMovementFilter('Failure', parts, 'failure')), /Injected failure/)
+  assert.equal((await filterRepository.listAllRuleFilters()).some((item) => item.id === 'failure'), false)
 })
