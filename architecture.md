@@ -65,13 +65,13 @@ Applied to this app:
 - **Movement Card**: UUID identity, unit role, and a default order number. Each has 1-4 ordered Movement Filters, grouped by aggressive/balanced/cautious profile.
 - **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `movement`-typed target filters, and an ordered list of Movement Filter Actions. Existing combat targets and legacy movement type values are retained when older records are read and saved; legacy single target filters are converted on read.
 - **Movement Filter Action**: an ordered action within a Movement Filter. Each action references a `movement`-typed Rule Filter.
-- **Combat Card**: UUID identity, role, one combat Rule Filter selection, an ordered overheat text list, and a default order number.
+- **Combat Card**: UUID identity, role, up to five ordered combat Rule Filter selections, an ordered overheat text list, and a default order number.
 - **Commander Card**: UUID identity, commander name, faction, and one or more commander modes.
 - **Commander Mode**: per-commander configuration identified by a single-character mode (such as `A`, `B`, `C`) plus orders, ordered Rule Filter target groups, support orders, and strategy decisions.
 - **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, timestamps, and recent-use metadata.
 - **Deck Card Link**: ordered join record associating a deck with an Action Card.
 - **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and overflow onto additional letter-size sheets at card scale.
-- **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom Movement filters store text with optional icons and can be used on Commander cards and Action Card movement sides.
+- **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander cards and Action Cards wherever a filter of their type is accepted.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
 - **Simulation Profile** (future): external mapping and run configuration.
 
@@ -88,10 +88,10 @@ Applied to this app:
 - Each Commander Card can contain many Commander Modes.
 - Movement Filters belong to exactly one Movement Card and are grouped/ordered by profile (aggressive/balanced/cautious), with up to 4 filters per card.
 - Movement Filter Actions belong to exactly one Movement Filter and are ordered many-to-many references to `movement`-typed Rule Filters.
-- Combat card target entries are ordered Rule Filter links; an Action Card's combat side is limited to one.
+- Combat card target entries are ordered Rule Filter links (`sortOrder`); an Action Card's combat side holds at most five. Database version 11 relaxes the former one-link-per-card index on `combatCardId`; existing single links load as a one-item list.
 - Commander mode red/yellow/blue/emplacement/artillery/BSP target entries are ordered many-to-many references to Rule Filters.
 - Movement Filter Actions may only reference `movement` Rule Filters; Condition inline references retain the selected Rule Filter type.
-- New Action Card movement targets reference `movement` Rule Filters; existing combat targets remain until removed. The combat side accepts one `combat` Rule Filter. Commander groups may reference either type.
+- New Action Card movement targets reference `movement` Rule Filters; existing combat targets remain until removed. The combat side accepts up to five unique `combat` Rule Filters. Commander groups may reference either type.
 - Each Deck has many Movement/Combat pairs.
 - Inside a Deck, Movement and Combat cards are associated in a **1:1 pair record**.
 - A Movement card in a Deck must always be paired to exactly one Combat card.

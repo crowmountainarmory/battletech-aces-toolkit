@@ -47,7 +47,7 @@ export interface ActionCardDetailsDto {
   actionCard: ActionCardDto
   movementCard: MovementCardDto
   combatCard: CombatCardDto
-  combatFilterId: Uuid | null
+  combatFilterIds: Uuid[]
   movementFilters: MovementFilterDto[]
   movementFilterActions: Record<Uuid, Uuid[]>
 }

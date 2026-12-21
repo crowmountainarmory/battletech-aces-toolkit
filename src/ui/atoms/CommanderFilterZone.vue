@@ -60,8 +60,7 @@ function positionControls(event: Event, index: number): void {
 
 <template>
   <section
-    class="min-w-0 rounded-lg border p-1"
-    :class="appearance === 'light' ? 'border-black/20 bg-[#e6c9a5]' : 'border-violet-300/20 bg-white/5'"
+    class="min-w-0 rounded-lg border p-1 border-violet-300/20 bg-white opacity-80"
     :aria-label="`${label} filters`"
     @dragover.prevent
     @drop.prevent="drop($event, items.length)"
@@ -69,15 +68,14 @@ function positionControls(event: Event, index: number): void {
     <div v-if="!hideHeading || selectedFilter" class="relative flex items-start justify-between gap-1">
       <h4
         v-if="!hideHeading"
-        class="m-0 min-w-0 break-words text-[0.8rem] font-semibold uppercase"
-        :class="[appearance === 'light' ? 'text-black' : 'text-violet-200', { 'flex-1': $slots.header }]"
+        class="m-0 min-w-0 break-words text-[0.8rem] font-semibold uppercase text-black"
+        :class="[{ 'flex-1': $slots.header }]"
       ><slot name="header">{{ label }}</slot></h4>
       <button
         v-if="selectedFilter"
         type="button"
-        class="rounded px-1 focus-visible:outline"
+        class="rounded px-1 focus-visible:outline text-black hover:bg-black/10 focus-visible:outline-black"
         :class="[
-          appearance === 'light' ? 'text-black hover:bg-black/10 focus-visible:outline-black' : 'text-violet-200 hover:bg-white/10 focus-visible:outline-violet-300',
           { 'absolute right-0': hideHeading || $slots.header },
         ]"
         :aria-label="`Add selected filter to ${label}`"
@@ -92,15 +90,14 @@ function positionControls(event: Event, index: number): void {
         v-for="(item, index) in items"
         :key="`${index}-${item}`"
         draggable="true"
-        class="group relative max-w-full cursor-grab rounded px-1 py-0.5 text-xs active:cursor-grabbing"
-        :class="[appearance === 'light' ? 'bg-white/35 text-black' : 'bg-white/5 text-violet-50', isCustomFilter(item) ? 'min-h-6' : 'h-6']"
+        class="group relative max-w-full cursor-grab rounded px-1 py-0.5 text-sm active:cursor-grabbing bg-gray-300/35 text-black font-semibold min-h-6"
         @mouseenter="positionControls($event, index)"
         @focusin="positionControls($event, index)"
         @dragstart="startDragging($event, index, item)"
         @dragover.prevent
         @drop.stop.prevent="drop($event, index)"
       >
-        <span class="block" :class="isCustomFilter(item) ? 'break-words' : 'truncate'" :title="typeof displayItem(item) === 'string' ? item : undefined">
+        <span class="block break-words" :title="typeof displayItem(item) === 'string' ? item : undefined">
           <RuleFilterItem :item="displayItem(item)" rule-filters />
         </span>
         <div

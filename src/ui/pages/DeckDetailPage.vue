@@ -4,19 +4,19 @@ import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'v
 import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { createDebouncedSave } from '../../application/debouncedSave'
-import { createCustomMovementFilter } from '../../application/customMovementFilters'
+import { createCustomFilter } from '../../application/customMovementFilters'
 import { snapshotCommanderMode, snapshotInlineSegments } from '../../application/inlineText'
 import { buildDeckPrintPages } from '../../application/deckPrint'
 import type { DeckPrintPage } from '../../application/deckPrint'
 import { bundledPortraits } from '../../application/portraits'
-import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, CustomMovementFilterPart, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, CustomMovementFilterPart, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
 import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
 import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
-import { listAllRuleFilters, saveCustomMovementFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
+import { listAllRuleFilters, saveCustomFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
 import CommanderDeckTray from '../organisms/CommanderDeckTray.vue'
@@ -86,9 +86,9 @@ const currentSaved = computed(() => savedCommanders.value.some((card) => card.co
 const currentActionSaved = computed(() => !actionCard.value || savedActionCards.value.some((card) => card.actionCard.id === actionCard.value?.actionCard.id))
 const canPrint = computed(() => savedCommanders.value.length + savedActionCards.value.length > 0)
 
-async function createMovementFilter(name: string, parts: CustomMovementFilterPart[]): Promise<void> {
-  const filter = createCustomMovementFilter(name, parts)
-  await saveCustomMovementFilter(filter)
+async function createCustomFilterRecord(type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]): Promise<void> {
+  const filter = createCustomFilter(type, name, parts)
+  await saveCustomFilter(filter)
   filters.value = [...filters.value, filter].sort((left, right) => left.label.localeCompare(right.label))
   selectedFilterId.value = filter.id
 }
@@ -199,6 +199,7 @@ function snapshotActionCard(details: ActionCardDetailsDto): ActionCardDetailsDto
   return {
     ...details,
     actionCard: { ...details.actionCard },
+    combatFilterIds: [...details.combatFilterIds],
     movementCard: { ...details.movementCard },
     combatCard: {
       ...details.combatCard,
@@ -605,8 +606,8 @@ onBeforeUnmount(() => {
             :selected-id="selectedFilterId"
             :allowed-types="['movement', 'combat']"
             default-type="combat"
-            allow-custom-movement
-            :save-custom-movement="createMovementFilter"
+            allow-custom
+            :save-custom="createCustomFilterRecord"
             @select="selectedFilterId = selectedFilterId === $event ? null : $event"
             @drop="dropFilterOnPalette"
           />
@@ -643,7 +644,7 @@ onBeforeUnmount(() => {
             :details="actionCard"
             :filters="filters"
             :selected-filter="selectedFilter"
-            :save-custom-movement="createMovementFilter"
+            :save-custom="createCustomFilterRecord"
             @update="updateActionCard"
             @error="actionError = $event"
             @select-filter="selectedFilterId = $event"

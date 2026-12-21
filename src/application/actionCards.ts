@@ -13,6 +13,7 @@ import { parseFilterDrag } from './commanderFilters'
 export const maxActionCardMovementFilters = 4
 export const maxActionCardOverheatEntries = 4
 export const maxMovementTargetFilters = 2
+export const maxActionCardCombatFilters = 5
 
 const initialMovementProfiles: MovementProfile[] = ['aggressive', 'balanced', 'cautious']
 
@@ -153,7 +154,7 @@ export function createActionCardDraft(
   }))
   const movementFilterActions = Object.fromEntries(movementFilters.map((filter) => [filter.id, []]))
 
-  return { actionCard, movementCard, combatCard, combatFilterId: null, movementFilters, movementFilterActions }
+  return { actionCard, movementCard, combatCard, combatFilterIds: [], movementFilters, movementFilterActions }
 }
 
 export function validateActionCardDetails(details: ActionCardDetailsDto): ActionCardDetailsDto {
@@ -193,6 +194,16 @@ export function validateActionCardDetails(details: ActionCardDetailsDto): Action
     if (new Set(actions).size !== actions.length) throw new Error('Movement rule filters must be unique within a group.')
   }
 
+  if (!Array.isArray(details.combatFilterIds) || details.combatFilterIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    throw new Error('Combat filters must have valid filter IDs.')
+  }
+  if (details.combatFilterIds.length > maxActionCardCombatFilters) {
+    throw new Error('A combat side can contain at most five filters.')
+  }
+  if (new Set(details.combatFilterIds).size !== details.combatFilterIds.length) {
+    throw new Error('Combat filters must be unique.')
+  }
+
   if (details.combatCard.overheat.length > maxActionCardOverheatEntries) {
     throw new Error('Overheat can contain at most four entries.')
   }
@@ -206,6 +217,7 @@ export function validateActionCardDetails(details: ActionCardDetailsDto): Action
     actionCard: { ...details.actionCard, role },
     movementCard: { ...details.movementCard, unitRole: role },
     combatCard: { ...details.combatCard, role },
+    combatFilterIds: [...details.combatFilterIds],
     movementFilters: details.movementFilters.map((filter) => ({ ...filter, targetFilterIds: [...filter.targetFilterIds] })),
     movementFilterActions: Object.fromEntries(details.movementFilters.map((filter) => [
       filter.id,

@@ -1,6 +1,6 @@
 import type { RuleFilterDto, RuleFilterType } from '../dto/card'
 import { openToolkitDatabase, objectStoreNames } from '../database'
-import { createCustomMovementFilter } from '../../../application/customMovementFilters'
+import { createCustomFilter } from '../../../application/customMovementFilters'
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -38,17 +38,15 @@ export async function listRuleFiltersByType(type: RuleFilterType): Promise<RuleF
   }
 }
 
-export async function saveCustomMovementFilter(filter: RuleFilterDto): Promise<void> {
-  if (filter.type !== 'movement' || !filter.customParts) {
-    throw new Error('Only custom movement filters can be saved here.')
-  }
-  const record = createCustomMovementFilter(filter.label, filter.customParts, filter.id, filter.createdAt)
+export async function saveCustomFilter(filter: RuleFilterDto): Promise<void> {
+  if (!filter.customParts) throw new Error('Only custom filters can be saved here.')
+  const record = createCustomFilter(filter.type, filter.label, filter.customParts, filter.id, filter.createdAt)
   const database = await openToolkitDatabase()
   try {
     const transaction = database.transaction(objectStoreNames.ruleFilters, 'readwrite')
     const finished = new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve()
-      transaction.onabort = () => reject(transaction.error ?? new Error('Unable to save the custom movement filter.'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('Unable to save the custom filter.'))
     })
     transaction.objectStore(objectStoreNames.ruleFilters).add(record)
     await finished

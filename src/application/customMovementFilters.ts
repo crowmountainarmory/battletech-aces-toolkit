@@ -1,24 +1,26 @@
 import { acesIconNames } from '../infrastructure/indexeddb/dto/acesIcon'
-import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto } from '../infrastructure/indexeddb/dto/card'
+import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto, RuleFilterType } from '../infrastructure/indexeddb/dto/card'
 
-export function createCustomMovementFilter(
+export function createCustomFilter(
+  type: RuleFilterType,
   name: string,
   parts: CustomMovementFilterPart[],
   id: string = crypto.randomUUID(),
   timestamp = new Date().toISOString(),
 ): RuleFilterDto {
+  if (type !== 'movement' && type !== 'combat') throw new Error('A custom filter must be a movement or combat filter.')
   const label = name.trim()
-  if (!label) throw new Error('Enter a name for the custom movement filter.')
+  if (!label) throw new Error(`Enter a name for the custom ${type} filter.`)
   if (parts.some((part) => typeof part.prefix !== 'string' || typeof part.postfix !== 'string'
     || (part.iconName !== null && !acesIconNames.some((icon) => icon === part.iconName)))) {
-    throw new Error('Each custom movement filter part must have a valid icon and text.')
+    throw new Error(`Each custom ${type} filter part must have a valid icon and text.`)
   }
   if (!parts.some((part) => part.iconName !== null || (part.prefix + part.postfix).trim())) {
-    throw new Error('Add text or an icon to the custom movement filter.')
+    throw new Error(`Add text or an icon to the custom ${type} filter.`)
   }
   return {
     id,
-    type: 'movement',
+    type,
     key: `custom-${id}`,
     label,
     description: null,
@@ -29,11 +31,21 @@ export function createCustomMovementFilter(
   }
 }
 
-export function customPartsFromFilter(filter: Pick<RuleFilterDto, 'type' | 'iconName' | 'label' | 'customParts'>): CustomMovementFilterPart[] {
-  if (filter.type !== 'movement') throw new Error('Only movement filters can be used as a base.')
+export function createCustomMovementFilter(
+  name: string,
+  parts: CustomMovementFilterPart[],
+  id?: string,
+  timestamp?: string,
+): RuleFilterDto {
+  return createCustomFilter('movement', name, parts, id, timestamp)
+}
+
+export function customPartsFromFilter(filter: Pick<RuleFilterDto, 'type' | 'iconName' | 'label' | 'customParts'>, type: RuleFilterType = 'movement'): CustomMovementFilterPart[] {
+  if (filter.type !== type) throw new Error(`Only ${type} filters can be used as a base.`)
   if (filter.customParts) return filter.customParts.map((part) => ({ ...part }))
-  if (!filter.iconName || !acesIconNames.some((icon) => icon === filter.iconName)) {
-    throw new Error('The selected movement filter has no valid icon.')
+  if (!filter.iconName) return [{ prefix: filter.label, iconName: null, postfix: '' }]
+  if (!acesIconNames.some((icon) => icon === filter.iconName)) {
+    throw new Error(`The selected ${type} filter has no valid icon.`)
   }
 
   return [{ prefix: '', iconName: filter.iconName, postfix: ` ${filter.label}` }]
@@ -79,7 +91,7 @@ export function inlineTextToCustomParts(segments: InlineTextSegment[]): CustomMo
     }
   }
   if (!parts.length) {
-    if (!leadingText.trim()) throw new Error('Add text or an icon to the custom movement filter.')
+    if (!leadingText.trim()) throw new Error('Add text or an icon to the custom filter.')
     parts.push({ prefix: leadingText, iconName: null, postfix: '' })
   }
   return parts

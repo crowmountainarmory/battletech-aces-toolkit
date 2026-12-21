@@ -120,7 +120,7 @@ function choosePortrait(event: MouseEvent): void {
             :segments="mode.inlineText?.orders"
             :resolve-filter="resolveFilter"
             multiline
-            class="min-h-0 min-w-0 w-full flex-1 text-xs"
+            class="min-h-0 min-w-0 w-full flex-1 text-base font-semibold"
             @update="(text, segments) => updateOrders('orders', text, segments)"
             @error="emit('error', $event)"
           />
@@ -132,7 +132,7 @@ function choosePortrait(event: MouseEvent): void {
             :segments="mode.inlineText?.supportOrders"
             :resolve-filter="resolveFilter"
             multiline
-            class="h-[2.5rem] min-w-0 w-full text-xs"
+            class="h-16 min-w-0 w-full text-base font-semibold"
             @update="(text, segments) => updateOrders('supportOrders', text, segments)"
             @error="emit('error', $event)"
           />
@@ -149,19 +149,19 @@ function choosePortrait(event: MouseEvent): void {
           :items="mode[group.field]"
           :filters="filters"
           :selected-filter="selectedFilter"
-          :class="{ 'min-h-[12.625rem]': side.name === 'Front' }"
+          :class="{ 'min-h-50.5': side.name === 'Front' }"
           @drop="(_, index, data) => emit('drop', group.field, index, data)"
           @remove="(_, index) => emit('remove', group.field, index)"
           @move="(_, source, target) => emit('move', group.field, source, target)"
           @add-selected="emit('addSelected', group.field)"
         >
           <template v-if="group.icon" #header>
-            <img :src="group.icon" :alt="group.label" :title="group.label" class="mx-auto h-6 w-[3.75rem] max-w-full" />
+            <img :src="group.icon" :alt="group.label" :title="group.label" class="mx-auto h-6 w-15 max-w-full" />
           </template>
         </CommanderFilterZone>
       </div>
 
-      <div v-if="side.name === 'Back'" class="mt-4">
+      <div v-if="side.name === 'Back'" class="mt-4 font-semibold text-base">
         <InlineTextList label="Strategy decisions" :items="mode.strategyDecisions" :segments="mode.inlineText?.strategyDecisions" :resolve-filter="resolveFilter" :max-items="4" @update="updateStrategyDecisions" @error="emit('error', $event)" />
       </div>
     </div>

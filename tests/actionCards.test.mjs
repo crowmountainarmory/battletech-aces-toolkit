@@ -40,7 +40,7 @@ test('creating a role produces a linked Action Card with three editable movement
   ])
   assert.ok(details.movementFilters.every((filter) => !Object.hasOwn(filter, 'movementType')))
   assert.equal(Object.hasOwn(details.movementFilters[0], 'label'), false)
-  assert.equal(details.combatFilterId, null)
+  assert.deepEqual(details.combatFilterIds, [])
   assert.deepEqual(details.combatCard.overheat, [])
   assert.deepEqual(details.movementFilterActions, {
     'id-4': [],
@@ -61,6 +61,18 @@ test('movement target filters allow at most two distinct references', () => {
   assert.throws(() => validateActionCardDetails(details), /unique/i)
   details.movementFilters[0].targetFilterIds = ['']
   assert.throws(() => validateActionCardDetails(details), /target filter/i)
+})
+
+test('combat filters allow up to five distinct references in order', () => {
+  const details = draft()
+  details.combatFilterIds = ['a', 'b', 'c', 'd', 'e']
+  assert.deepEqual(validateActionCardDetails(details).combatFilterIds, ['a', 'b', 'c', 'd', 'e'])
+  details.combatFilterIds = ['a', 'b', 'c', 'd', 'e', 'f']
+  assert.throws(() => validateActionCardDetails(details), /at most five/i)
+  details.combatFilterIds = ['a', 'a']
+  assert.throws(() => validateActionCardDetails(details), /unique/i)
+  details.combatFilterIds = ['']
+  assert.throws(() => validateActionCardDetails(details), /combat filters/i)
 })
 
 test('movement filters must remain between one and four and retain continuous ordering', () => {

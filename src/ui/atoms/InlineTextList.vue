@@ -52,7 +52,7 @@ function removeItem(index: number): void {
         :disabled="disabled"
         :label="`${label} ${index + 1}`"
         :resolve-filter="resolveFilter"
-        class="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
+        class="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-black hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
         @update="(text, value) => updateItem(index, text, value)"
         @error="emit('error', $event)"
       />
@@ -70,6 +70,6 @@ function removeItem(index: number): void {
 <style scoped>
 h4,
 :deep(.inline-filter-text) {
-  font-size: 0.65rem;
+  font-size: 0.825rem;
 }
 </style>

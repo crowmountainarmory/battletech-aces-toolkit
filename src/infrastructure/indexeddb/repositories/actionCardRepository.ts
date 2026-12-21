@@ -121,24 +121,21 @@ async function readActionCard(
       .index('combatCardId')
       .getAll(combatCard.id) as IDBRequest<CombatCardRuleFilterLinkDto[]>,
   )
-  if (combatFilterLinks.length > 1) {
-    throw new Error('A combat side has more than one filter.')
-  }
-  const combatFilter = combatFilterLinks[0]
-  if (combatFilter) {
+  combatFilterLinks.sort((left, right) => left.sortOrder - right.sortOrder)
+  for (const link of combatFilterLinks) {
     const ruleFilter = await requestToPromise(
       transaction.objectStore(objectStoreNames.ruleFilters)
-        .get(combatFilter.ruleFilterId) as IDBRequest<RuleFilterDto | undefined>,
+        .get(link.ruleFilterId) as IDBRequest<RuleFilterDto | undefined>,
     )
     if (!ruleFilter || ruleFilter.type !== 'combat') {
-      throw new Error('The saved combat filter is unavailable or has the wrong type.')
+      throw new Error('A saved combat filter is unavailable or has the wrong type.')
     }
   }
   return validateActionCardDetails({
     actionCard,
     movementCard,
     combatCard,
-    combatFilterId: combatFilter?.ruleFilterId ?? null,
+    combatFilterIds: combatFilterLinks.map((link) => link.ruleFilterId),
     movementFilters,
     movementFilterActions,
   })
@@ -319,13 +316,13 @@ export async function saveActionCard(input: ActionCardDetailsDto): Promise<Actio
       throw new Error('This Action Card or one of its sides no longer exists.')
     }
 
-    if (details.combatFilterId) {
+    for (const combatFilterId of details.combatFilterIds) {
       const ruleFilter = await requestToPromise(
         transaction.objectStore(objectStoreNames.ruleFilters)
-          .get(details.combatFilterId) as IDBRequest<RuleFilterDto | undefined>,
+          .get(combatFilterId) as IDBRequest<RuleFilterDto | undefined>,
       )
       if (!ruleFilter || ruleFilter.type !== 'combat') {
-        throw new Error('The selected combat filter is no longer available.')
+        throw new Error('A selected combat filter is no longer available.')
       }
     }
 
@@ -384,17 +381,15 @@ export async function saveActionCard(input: ActionCardDetailsDto): Promise<Actio
     for (const link of existingCombatFilterLinks) {
       transaction.objectStore(objectStoreNames.combatCardRuleFilterLinks).delete(link.id)
     }
-    const combatFilterLink: CombatCardRuleFilterLinkDto | null = details.combatFilterId
-      ? {
-          id: crypto.randomUUID(),
-          combatCardId: details.combatCard.id,
-          ruleFilterId: details.combatFilterId,
-          filterGroup: 'target',
-          sortOrder: 0,
-          createdAt: updatedAt,
-          updatedAt,
-        }
-      : null
+    const combatFilterLinks: CombatCardRuleFilterLinkDto[] = details.combatFilterIds.map((ruleFilterId, sortOrder) => ({
+      id: crypto.randomUUID(),
+      combatCardId: details.combatCard.id,
+      ruleFilterId,
+      filterGroup: 'target',
+      sortOrder,
+      createdAt: updatedAt,
+      updatedAt,
+    }))
     const timestamp = new Date().toISOString()
     const movementFilterActions = savedMovementFilterActions(details, timestamp)
     const saved: ActionCardDetailsDto = {
@@ -413,9 +408,8 @@ export async function saveActionCard(input: ActionCardDetailsDto): Promise<Actio
       requestToPromise(transaction.objectStore(objectStoreNames.actionCards).put(saved.actionCard)),
       requestToPromise(transaction.objectStore(objectStoreNames.movementCards).put(saved.movementCard)),
       requestToPromise(transaction.objectStore(objectStoreNames.combatCards).put(saved.combatCard)),
-      ...(combatFilterLink
-        ? [requestToPromise(transaction.objectStore(objectStoreNames.combatCardRuleFilterLinks).put(combatFilterLink))]
-        : []),
+      ...combatFilterLinks.map((link) =>
+        requestToPromise(transaction.objectStore(objectStoreNames.combatCardRuleFilterLinks).put(link))),
       ...saved.movementFilters.map((filter) =>
         requestToPromise(transaction.objectStore(objectStoreNames.movementFilters).put(filter))),
       ...movementFilterActions.map((action) =>

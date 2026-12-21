@@ -245,7 +245,7 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
     :aria-placeholder="placeholder"
     :data-placeholder="isEmpty ? placeholder : undefined"
     :contenteditable="disabled ? 'false' : 'true'"
-    class="inline-filter-text min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-violet-50 hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
+    class="inline-filter-text min-w-0 rounded border border-transparent bg-white opacity-80 px-1 py-0.5 text-black hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none"
     :class="{ multiline }"
     @input="update"
     @compositionstart="composing = true"

@@ -4,11 +4,12 @@ import { customPartsFromFilter, customPartsToInlineText, inlineTextToCustomParts
 import { filterDragType, parseFilterDrag } from '../../application/commanderFilters'
 import { acesIconNames } from '../../infrastructure/indexeddb/dto/acesIcon'
 import type { AcesIconName } from '../../infrastructure/indexeddb/dto/acesIcon'
-import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
+import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import RuleFilterItem from '../atoms/RuleFilterItem.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 
 const props = defineProps<{
+  type: RuleFilterType
   filters: RuleFilterDto[]
   save: (name: string, parts: CustomMovementFilterPart[]) => Promise<void>
 }>()
@@ -32,12 +33,12 @@ function startDragging(event: DragEvent, icon: AcesIconName): void {
 
 function resolveFilter(data: string): InlineTextSegment[] {
   const drag = parseFilterDrag(data)
-  if (!drag || drag.kind !== 'library') throw new Error('Drag an icon or an available movement filter into the text.')
+  if (!drag || drag.kind !== 'library') throw new Error(`Drag an icon or an available ${props.type} filter into the text.`)
   const icon = acesIconNames.find((item) => drag.filterId === `aces-icon:${item}`)
   if (icon) return customPartsToInlineText([{ prefix: '', iconName: icon, postfix: '' }])
-  const filter = props.filters.find((item) => item.id === drag.filterId && item.type === 'movement')
-  if (!filter) throw new Error('The selected movement filter is no longer available.')
-  return customPartsToInlineText(customPartsFromFilter(filter))
+  const filter = props.filters.find((item) => item.id === drag.filterId && item.type === props.type)
+  if (!filter) throw new Error(`The selected ${props.type} filter is no longer available.`)
+  return customPartsToInlineText(customPartsFromFilter(filter, props.type))
 }
 
 function updateText(value: string, updated: InlineTextSegment[]): void {
@@ -53,7 +54,7 @@ async function submit(): Promise<void> {
     await props.save(name.value, inlineTextToCustomParts(segments.value))
     emit('close')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Unable to save the custom movement filter.'
+    error.value = cause instanceof Error ? cause.message : `Unable to save the custom ${props.type} filter.`
   } finally {
     saving.value = false
   }
@@ -61,12 +62,12 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form class="mt-3 grid gap-3 rounded-xl border border-amber-300/30 bg-slate-950/60 p-3 text-sm text-violet-50" aria-label="Custom movement filter editor" @submit.prevent="submit">
-    <h4 class="m-0 font-bold text-amber-100">Custom movement filter</h4>
+  <form class="mt-3 grid gap-3 rounded-xl border border-amber-300/30 bg-slate-950/60 p-3 text-sm text-violet-50" :aria-label="`Custom ${type} filter editor`" @submit.prevent="submit">
+    <h4 class="m-0 font-bold text-amber-100">Custom {{ type }} filter</h4>
     <label class="grid gap-1">Name
       <input v-model="name" :disabled="saving" class="min-w-0 rounded border border-violet-300/30 bg-slate-900 px-2 py-1" autocomplete="off" />
     </label>
-    <p class="m-0 text-xs text-slate-300">Type text, optionally dragging icons or movement filters into it. Click an icon to insert it at the cursor.</p>
+    <p class="m-0 text-xs text-slate-300">Type text, optionally dragging icons or {{ type }} filters into it. Click an icon to insert it at the cursor.</p>
     <InlineFilterText
       ref="editor"
       label="Custom filter text"
@@ -80,7 +81,7 @@ async function submit(): Promise<void> {
       @update="updateText"
       @error="error = $event"
     />
-    <div aria-label="Movement filter icons" class="flex max-h-40 flex-wrap gap-1 overflow-y-auto rounded border border-violet-300/25 p-2">
+    <div aria-label="Filter icons" class="flex max-h-40 flex-wrap gap-1 overflow-y-auto rounded border border-violet-300/25 p-2">
       <button
         v-for="icon in acesIconNames"
         :key="icon"

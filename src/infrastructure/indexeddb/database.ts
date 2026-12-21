@@ -1,7 +1,7 @@
 import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 10
+const DATABASE_VERSION = 11
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -18,6 +18,13 @@ export const objectStoreNames = {
   portraits: 'portraits',
   metadata: 'metadata',
 } as const
+
+// Earlier versions allowed one link per combat card; a combat side now holds several ordered filters.
+export function allowMultipleCombatFilterLinks(store: IDBObjectStore): void {
+  if (!store.indexNames.contains('combatCardId') || !store.index('combatCardId').unique) return
+  store.deleteIndex('combatCardId')
+  store.createIndex('combatCardId', 'combatCardId', { unique: false })
+}
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -129,13 +136,15 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
         { keyPath: 'id' },
       )
 
-      combatCardRuleFilterLinkStore.createIndex('combatCardId', 'combatCardId', { unique: true })
+      combatCardRuleFilterLinkStore.createIndex('combatCardId', 'combatCardId', { unique: false })
       combatCardRuleFilterLinkStore.createIndex('ruleFilterId', 'ruleFilterId', { unique: false })
       combatCardRuleFilterLinkStore.createIndex(
         'combatCardId_sortOrder',
         ['combatCardId', 'sortOrder'],
         { unique: true },
       )
+    } else if (transaction && event.oldVersion < 11) {
+      allowMultipleCombatFilterLinks(transaction.objectStore(objectStoreNames.combatCardRuleFilterLinks))
     }
 
     if (!database.objectStoreNames.contains(objectStoreNames.metadata)) {

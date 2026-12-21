@@ -284,6 +284,52 @@ test('moving an action into a full movement target group respects the two-filter
   assert.equal(emitted.some(([event]) => event === 'update'), false)
 })
 
+test('combat group accepts up to five combat filters, reorders and removes them', async () => {
+  const extra = [2, 3, 4, 5, 6].map((number) => ({ ...filters[0], id: `armor-${number}` }))
+  const props = { details: draft(), filters: [...filters, ...extra], selectedFilter: filters[0] }
+  const emitted = []
+  let editor
+  await renderToString(createSSRApp({
+    setup() {
+      editor = ActionCardTemplate.setup(props, { emit: (...args) => emitted.push(args), expose() {} })
+      return () => h('div')
+    },
+  }))
+  const field = props.details.combatCard.id
+  const lastUpdate = () => emitted.filter(([event]) => event === 'update').at(-1)[1]
+  editor.addSelectedFilter(field)
+  props.details = lastUpdate()
+  for (const [index, extraFilter] of extra.slice(0, 4).entries()) {
+    editor.dropFilter(field, index + 1, JSON.stringify({ kind: 'library', filterId: extraFilter.id }))
+    props.details = lastUpdate()
+  }
+  assert.deepEqual(props.details.combatFilterIds, ['armor', 'armor-2', 'armor-3', 'armor-4', 'armor-5'])
+
+  emitted.length = 0
+  editor.dropFilter(field, 5, JSON.stringify({ kind: 'library', filterId: 'armor-6' }))
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
+  assert.match(emitted.find(([event]) => event === 'error')[1], /at most 5 filters/i)
+
+  emitted.length = 0
+  editor.moveFilter(field, 4, 0)
+  props.details = lastUpdate()
+  assert.deepEqual(props.details.combatFilterIds, ['armor-5', 'armor', 'armor-2', 'armor-3', 'armor-4'])
+  emitted.length = 0
+  editor.removeFilter(field, 0)
+  assert.deepEqual(lastUpdate().combatFilterIds, ['armor', 'armor-2', 'armor-3', 'armor-4'])
+})
+
+test('combat filter zone shows an add control until five filters are present', async () => {
+  const details = draft()
+  details.combatFilterIds = ['armor']
+  const open = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
+  assert.doesNotMatch(open, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Combat filter")/)
+  details.combatFilterIds = ['armor', 'a2', 'a3', 'a4', 'a5']
+  const full = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
+  assert.match(full, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Combat filter")/)
+  assert.match(full, /title="Maximum of 5 filters"/)
+})
+
 test('movement and overheat add controls enforce their four-entry limits', async () => {
   const details = draft()
   const fourthMovementFilter = {

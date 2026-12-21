@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { maxActionCardMovementFilters, maxActionCardOverheatEntries, maxMovementTargetFilters, moveActionCardMovementFilter, resolveActionCardConditionFilter, updateActionCardOrderNumber, updateActionCardRole } from '../../application/actionCards'
+import { maxActionCardCombatFilters, maxActionCardMovementFilters, maxActionCardOverheatEntries, maxMovementTargetFilters, moveActionCardMovementFilter, resolveActionCardConditionFilter, updateActionCardOrderNumber, updateActionCardRole } from '../../application/actionCards'
 import { insertRuleFilter, maxCommanderGroupFilters, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { ActionCardDetailsDto, CustomMovementFilterPart, InlineTextSegment, MovementFilterDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
@@ -14,7 +14,7 @@ const props = defineProps<{
   selectedFilter: RuleFilterDto | null
   busy?: boolean
   printSide?: 'movement' | 'combat'
-  saveCustomMovement?: (name: string, parts: CustomMovementFilterPart[]) => Promise<void>
+  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]) => Promise<void>
 }>()
 const emit = defineEmits<{
   update: [details: ActionCardDetailsDto]
@@ -163,7 +163,7 @@ function targetFilterField(id: string): string {
 
 function groupItems(field: string): string[] {
   if (field === props.details.combatCard.id) {
-    return props.details.combatFilterId ? [props.details.combatFilterId] : []
+    return props.details.combatFilterIds
   }
   const movementFilter = props.details.movementFilters.find((filter) => targetFilterField(filter.id) === field)
   if (movementFilter) return movementFilter.targetFilterIds
@@ -177,7 +177,7 @@ function groupType(field: string): RuleFilterType | null {
 }
 
 function groupLimit(field: string): number {
-  if (field === props.details.combatCard.id) return 1
+  if (field === props.details.combatCard.id) return maxActionCardCombatFilters
   return props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)
     ? maxMovementTargetFilters : maxCommanderGroupFilters
 }
@@ -186,7 +186,7 @@ function updateGroups(groups: Record<string, string[]>): void {
   const movementFilterActions = Object.fromEntries(movementFilterIds.value.map((id) => [id, groups[id] ?? []]))
   emit('update', {
     ...props.details,
-    combatFilterId: groups[props.details.combatCard.id]?.[0] ?? null,
+    combatFilterIds: groups[props.details.combatCard.id] ?? [],
     movementFilters: props.details.movementFilters.map((filter) => ({
       ...filter,
       targetFilterIds: groups[targetFilterField(filter.id)] ?? [],
@@ -345,6 +345,7 @@ function resolveFilter(data: string): InlineTextSegment {
     filterId: filter.id,
     label: filter.label,
     iconName: filter.iconName,
+    ...(filter.customParts ? { customParts: filter.customParts.map((part) => ({ ...part })) } : {}),
   }
 }
 
@@ -369,8 +370,8 @@ function reportError(message: string): void {
         :selected-id="selectedFilter?.id ?? null"
         :allowed-types="actionFilterTypes"
         default-type="combat"
-        :allow-custom-movement="!!saveCustomMovement"
-        :save-custom-movement="saveCustomMovement"
+        :allow-custom="!!saveCustom"
+        :save-custom="saveCustom"
         description="Drag a filter to a matching Action Card group, or select it and use +. Drag a card filter back here to remove it."
         @select="emit('selectFilter', $event)"
         @drop="dropFilterOnPalette"
@@ -559,7 +560,7 @@ function reportError(message: string): void {
             :items="groupItems(details.combatCard.id)"
             :filters="filters"
             :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
-            :max-items="1"
+            :max-items="maxActionCardCombatFilters"
             @drop="dropFilter"
             @remove="removeFilter"
             @move="moveFilter"
