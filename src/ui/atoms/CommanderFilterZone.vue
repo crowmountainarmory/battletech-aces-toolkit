@@ -30,10 +30,6 @@ function displayItem(value: string): string | RuleFilterDto {
     ?? value
 }
 
-function isCustomFilter(value: string): boolean {
-  return !!props.filters.find((filter) => filter.id === value)?.customParts
-}
-
 function startDragging(event: DragEvent, index: number, value: string): void {
   const payload: FilterDrag<string> = { kind: 'card', field: props.field, index, value }
   event.dataTransfer?.setData(filterDragType, JSON.stringify(payload))
