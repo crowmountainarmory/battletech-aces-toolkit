@@ -37,5 +37,6 @@ self.addEventListener('fetch', event => {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [vue(), tailwindcss(), offlineAssets()],
 })
