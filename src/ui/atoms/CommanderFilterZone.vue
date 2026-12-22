@@ -22,7 +22,7 @@ const emit = defineEmits<{
   addSelected: [field: string]
 }>()
 const controlsOnRight = ref<number | null>(null)
-const maxItems = computed(() => props.maxItems ?? maxCommanderGroupFilters)
+const filterHelpText = `Drop combat filters here`
 
 function displayItem(value: string): string | RuleFilterDto {
   return props.filters.find((filter) => filter.id === value)
@@ -67,20 +67,8 @@ function positionControls(event: Event, index: number): void {
         class="m-0 min-w-0 break-words text-[0.8rem] font-semibold uppercase text-black"
         :class="[{ 'flex-1': $slots.header }]"
       ><slot name="header">{{ label }}</slot></h4>
-      <button
-        v-if="selectedFilter"
-        type="button"
-        class="rounded px-1 focus-visible:outline text-black hover:bg-black/10 focus-visible:outline-black"
-        :class="[
-          { 'absolute right-0': hideHeading || $slots.header },
-        ]"
-        :aria-label="`Add selected filter to ${label}`"
-        :disabled="items.length >= maxItems"
-        :title="items.length >= maxItems ? (maxItems === 6 ? 'Maximum of six filters' : `Maximum of ${maxItems} filters`) : undefined"
-        @click="emit('addSelected', field)"
-      >+</button>
     </div>
-    <p v-if="items.length === 0" class="my-1 text-xs" :class="appearance === 'light' ? 'text-black/60' : 'text-slate-400'">Drop filters here</p>
+    <p v-if="items.length === 0" class="my-1 text-xs" :class="appearance === 'light' ? 'text-black/60' : 'text-slate-400'">{{ filterHelpText }}</p>
     <ol v-else class="m-0 flex list-none flex-col items-start gap-1 p-0 pt-1">
       <li
         v-for="(item, index) in items"

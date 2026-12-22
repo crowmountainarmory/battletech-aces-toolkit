@@ -80,7 +80,7 @@ function choosePortrait(event: MouseEvent): void {
     v-for="side in sides.filter(item => !printSide || item.name.toLowerCase() === printSide)"
     :key="side.name"
     :aria-label="`Commander card ${side.name.toLowerCase()}`"
-    class="commander-card aspect-[5/7] min-h-0 min-w-0 rounded-2xl border border-violet-300/30 bg-gradient-to-b from-[#11111c] to-[#2a2437] text-violet-50 shadow-lg"
+    class="commander-card aspect-[5/7] min-h-0 min-w-0 rounded-2xl border border-violet-300/30 bg-gradient-to-b from-[#353557] to-[#696474] text-violet-50 shadow-lg"
     :class="{ 'overflow-y-auto': side.fields.some(group => mode[group.field].length > maxCommanderGroupFilters) || (side.name === 'Back' && mode.strategyDecisions.length > 4) }"
   >
     <div class="commander-card-content">
@@ -97,7 +97,7 @@ function choosePortrait(event: MouseEvent): void {
         </div>
         <label class="relative w-14 shrink-0 text-3xl font-bold">
           <span class="sr-only">Commander mode</span>
-          <input :value="mode.mode" maxlength="1" class="absolute inset-0 h-full w-full rounded-full border border-violet-300/30 bg-violet-500/80 text-center font-bold focus:outline focus:outline-violet-300" @input="emit('updateMode', { mode: inputValue($event) })" />
+          <input :value="mode.mode" maxlength="1" class="absolute inset-0 h-full w-full rounded-md border-4 border-gray-400 bg-slate-200 text-black text-center font-bold focus:outline focus:outline-violet-300" @input="emit('updateMode', { mode: inputValue($event) })" />
         </label>
       </div>
 
@@ -115,7 +115,7 @@ function choosePortrait(event: MouseEvent): void {
           <InlineFilterText
             v-if="side.name === 'Front'"
             label="Orders"
-            placeholder="Add orders"
+            placeholder="Type orders, or drag filters."
             :text="mode.orders.join(', ')"
             :segments="mode.inlineText?.orders"
             :resolve-filter="resolveFilter"
@@ -127,7 +127,7 @@ function choosePortrait(event: MouseEvent): void {
           <InlineFilterText
             v-else
             label="Support orders"
-            placeholder="Add support orders"
+            placeholder="Type support orders, or drag filters."
             :text="mode.supportOrders.join(', ')"
             :segments="mode.inlineText?.supportOrders"
             :resolve-filter="resolveFilter"

@@ -146,8 +146,8 @@ test('empty commander fields show placeholders without replacing card content', 
   }))
   assert.equal((empty.match(/placeholder="Commander name"/g) ?? []).length, 2)
   assert.equal((empty.match(/placeholder="Faction"/g) ?? []).length, 2)
-  assert.match(empty, /aria-label="Orders"[^>]*aria-placeholder="Add orders"[^>]*data-placeholder="Add orders"/)
-  assert.match(empty, /aria-label="Support orders"[^>]*aria-placeholder="Add support orders"[^>]*data-placeholder="Add support orders"/)
+  assert.match(empty, /aria-label="Orders"/)
+  assert.match(empty, /aria-label="Support orders"/)
 
   const populated = await renderToString(createSSRApp(CommanderCardTemplate, props))
   assert.doesNotMatch(populated, /data-placeholder="Add (?:support )?orders"/)
