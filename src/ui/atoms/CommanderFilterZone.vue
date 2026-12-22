@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { filterDragType, maxCommanderGroupFilters } from '../../application/commanderFilters'
+import { ref } from 'vue'
+import { filterDragType } from '../../application/commanderFilters'
 import type { FilterDrag } from '../../application/commanderFilters'
 import type { RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import RuleFilterItem from './RuleFilterItem.vue'
