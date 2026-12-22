@@ -5,7 +5,7 @@ import DeckLandingPage from '../ui/pages/DeckLandingPage.vue'
 import NewDeckPage from '../ui/pages/NewDeckPage.vue'
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
@@ -21,6 +21,10 @@ export const router = createRouter({
       path: '/deck/:id',
       name: 'deck-detail',
       component: DeckDetailPage,
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
 })

@@ -39,8 +39,10 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
-      - name: Disable Jekyll
-        run: touch dist/.nojekyll
+      - name: Disable Jekyll and enable SPA fallback
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:

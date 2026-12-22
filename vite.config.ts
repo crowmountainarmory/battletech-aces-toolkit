@@ -36,7 +36,7 @@ self.addEventListener('fetch', event => {
   }
 }
 
-export default defineConfig({
-  base: './',
+export default defineConfig(({ command }) => ({
+  base: process.env.VITE_BASE_URL ?? (command === 'build' ? '/battletech-aces-toolkit/' : '/'),
   plugins: [vue(), tailwindcss(), offlineAssets()],
-})
+}))
