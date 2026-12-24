@@ -39,8 +39,11 @@ Screen structures for card browser and card creator.
 ### Pages
 Route-level assembly and data wiring only.
 
+### State and Selectors
+
 **Rule:** put data fetching/orchestration in composables/application services, not in leaf components.
 **Rule:** Enforce tailwind css styles wherever possible and eschew custom classes.
+**Rule:** Common state and selectors should be pulled out
 
 ---
 
@@ -74,6 +77,7 @@ Applied to this app:
 - **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander cards and Action Cards wherever a filter of their type is accepted.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
 - **Simulation Profile** (future): external mapping and run configuration.
+- **Garbage Collection** (future): clean up orphaned data (cards filters, etc) with a background process that scans the database after loading to find and remove this data.
 
 ### Value Objects
 - RuleCondition, RuleEffect, RulePriority, CardReference, DeckConstraint, EvaluationContext.
@@ -239,6 +243,7 @@ src/
     templates/
     pages/
   composables/
+    selectors/
   router/
 ```
 
@@ -247,3 +252,7 @@ src/
 ## 11. Alignment Reference
 Role boundaries and interaction ownership are defined in [Agents.md](./Agents.md).
 UI/UX styling and interaction-mode conventions are defined in [design.md](./design.md).
+
+## 12. Testing rules
+1. Never validate text content such as labels unless that test is to validate that text content was inserted correctly.
+2. Only select based on classes when no other selectors are available. Its always preferable to select on less mutable things such as dom structure or data-test-id property.

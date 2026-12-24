@@ -68,7 +68,7 @@ function positionControls(event: Event, index: number): void {
         :class="[{ 'flex-1': $slots.header }]"
       ><slot name="header">{{ label }}</slot></h4>
     </div>
-    <p v-if="items.length === 0" class="my-1 text-xs" :class="appearance === 'light' ? 'text-black/60' : 'text-slate-400'">{{ filterHelpText }}</p>
+    <p v-if="items.length === 0" class="my-1 text-xs" :class="'text-slate-400'">{{ filterHelpText }}</p>
     <ol v-else class="m-0 flex list-none flex-col items-start gap-1 p-0 pt-1">
       <li
         v-for="(item, index) in items"
@@ -88,13 +88,13 @@ function positionControls(event: Event, index: number): void {
           data-filter-controls
           class="pointer-events-none absolute top-0 z-20 flex min-h-full min-w-full rounded text-sm opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
           :class="[
-            appearance === 'light' ? 'bg-[#c6a57d] text-black' : 'bg-[#2a2437] text-violet-200',
+            'bg-[#2a2437] text-violet-200',
             controlsOnRight === index ? 'left-full' : 'right-full',
           ]"
         >
-          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="appearance === 'light' ? 'focus-visible:outline-black' : 'focus-visible:outline-violet-300'" :disabled="index === 0" :aria-label="`Move ${label} filter ${index + 1} up`" @click="emit('move', field, index, index - 1)">↑</button>
-          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="appearance === 'light' ? 'focus-visible:outline-black' : 'focus-visible:outline-violet-300'" :disabled="index === items.length - 1" :aria-label="`Move ${label} filter ${index + 1} down`" @click="emit('move', field, index, index + 2)">↓</button>
-          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="appearance === 'light' ? 'focus-visible:outline-black' : 'focus-visible:outline-violet-300'" :aria-label="`Remove ${label} filter ${index + 1}`" @click="emit('remove', field, index)">×</button>
+          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="'focus-visible:outline-violet-300'" :disabled="index === 0" :aria-label="`Move ${label} filter ${index + 1} up`" @click="emit('move', field, index, index - 1)">↑</button>
+          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="'focus-visible:outline-violet-300'" :disabled="index === items.length - 1" :aria-label="`Move ${label} filter ${index + 1} down`" @click="emit('move', field, index, index + 2)">↓</button>
+          <button type="button" class="min-h-7 min-w-7 flex-1 rounded hover:bg-white/10 focus-visible:outline" :class="'focus-visible:outline-violet-300'" :aria-label="`Remove ${label} filter ${index + 1}`" @click="emit('remove', field, index)">×</button>
         </div>
       </li>
     </ol>

@@ -358,6 +358,10 @@ function reportError(message: string): void {
   emit('error', message)
 }
 
+function isLastMovementFilter(index: number): boolean {
+  return props.details.movementFilters.length - 1 === index
+}
+
 </script>
 
 <template>
@@ -380,7 +384,7 @@ function reportError(message: string): void {
       <article
         v-if="!printSide || printSide === 'movement'"
         aria-label="Movement side"
-        class="action-card-face aspect-[7/5] flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-[#d6b38a]/60 bg-gradient-to-b from-[#8b5e3c] to-[#49301f] p-3 text-[#fff3e0] shadow-lg sm:p-4"
+        class="action-card-face aspect-7/5 flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-[#d6b38a]/60 bg-gradient-to-b from-[#8b5e3c] to-[#49301f] p-3 text-[#fff3e0] shadow-lg sm:p-4"
       >
         <header class="mb-2 flex shrink-0 items-center justify-between gap-3">
           <div class="min-w-0">
@@ -391,7 +395,7 @@ function reportError(message: string): void {
                 aria-label="Movement side role"
                 :disabled="busy"
                 autocomplete="off"
-                class="w-full rounded border border-transparent bg-transparent px-1 !text-[2rem] font-black text-[#fff3e0] placeholder:text-[#f2d2ad]/70 hover:border-[#f2d2ad]/30 focus:border-[#f2d2ad]/60 focus:outline-none disabled:opacity-60"
+                class="w-full rounded border border-transparent bg-transparent px-1 text-4xl! font-black text-[#fff3e0] placeholder:text-[#f2d2ad]/70 hover:border-[#f2d2ad]/30 focus:border-[#f2d2ad]/60 focus:outline-none disabled:opacity-60"
                 placeholder="New role"
                 @input="updateRole"
               />
@@ -407,7 +411,7 @@ function reportError(message: string): void {
             :value="formatOrderNumber(details.movementCard.defaultOrderNumber)"
             aria-label="Movement order number"
             :disabled="busy"
-            class="inline-flex min-h-12 w-[7.5rem] shrink-0 items-center justify-center rounded-full border border-[#f2d2ad]/50 bg-transparent px-3 py-1 text-center !text-5xl font-bold leading-none tabular-nums focus:border-[#fff3e0] focus:outline-none disabled:opacity-60"
+            class="inline-flex min-h-12 w-30 shrink-0 items-center justify-center rounded-md border-[#f2d2ad]/50 border-4 bg-white opacity-80 text-black font-bold px-3 py-1 text-center text-5xl! leading-none tabular-nums focus:border-[#fff3e0] focus:outline-none disabled:opacity-60"
             @click="selectOrderNumber"
             @change="updateMovementOrderNumber"
           />
@@ -463,6 +467,7 @@ function reportError(message: string): void {
                 >×</button>
               </div>
               <InlineFilterText
+                v-if="!isLastMovementFilter(index)"
                 :label="`${movementFilterTitle(filter, index)} condition`"
                 placeholder="Add condition"
                 :text="filter.condition ?? ''"
@@ -519,7 +524,7 @@ function reportError(message: string): void {
       <article
         v-if="!printSide || printSide === 'combat'"
         aria-label="Combat side"
-        class="action-card-face aspect-[7/5] flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-red-300/50 bg-gradient-to-b from-[#7f1d1d] to-[#2a0f12] p-3 text-red-50 shadow-lg sm:p-4"
+        class="action-card-face aspect-7/5 flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-red-300/50 bg-gradient-to-b from-[#7f1d1d] to-[#2a0f12] p-3 text-red-50 shadow-lg sm:p-4"
       >
         <header class="mb-2 flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -546,7 +551,7 @@ function reportError(message: string): void {
             :value="formatOrderNumber(details.combatCard.defaultOrderNumber ?? details.movementCard.defaultOrderNumber)"
             aria-label="Combat order number"
             :disabled="busy"
-            class="inline-flex min-h-12 w-[7.5rem] shrink-0 items-center justify-center rounded-full border border-red-200/50 bg-black/10 px-3 py-1 text-center !text-5xl font-bold leading-none tabular-nums focus:border-red-50 focus:outline-none disabled:opacity-60"
+            class="inline-flex min-h-12 w-30 shrink-0 items-center justify-center rounded-md border-4 border-red-200/80 bg-white/80 text-black px-3 py-1 text-center text-5xl! font-bold leading-none tabular-nums focus:border-red-50 focus:outline-none disabled:opacity-60"
             @click="selectOrderNumber"
             @input="markCombatOrderNumberDirty"
             @change="updateCombatOrderNumber"

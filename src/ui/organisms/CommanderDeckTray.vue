@@ -53,7 +53,7 @@ function filterLabel(value: string, filters: RuleFilterDto[]): string {
               :disabled="busy || !currentSaved"
               :aria-label="`Open ${card.commander.name || 'unnamed commander'} in workspace`"
               :aria-pressed="card.commander.id === currentId"
-              class="w-full rounded-lg border border-violet-300/30 bg-gradient-to-b from-[#11111c] to-[#2a2437] p-2 text-left text-violet-50 hover:border-violet-300 focus-visible:outline focus-visible:outline-violet-300 disabled:cursor-not-allowed disabled:opacity-60"
+              class="w-full rounded-lg border border-violet-300/30 bg-gradient-to-b from-[#353557] to-[#696474] p-2 text-left text-violet-50 hover:border-violet-300 focus-visible:outline focus-visible:outline-violet-300 disabled:cursor-not-allowed disabled:opacity-60"
               @click="emit('select', card.commander.id)"
             >
               <div class="flex items-start justify-between gap-1">
