@@ -54,7 +54,7 @@ async function handleSubmit(): Promise<void> {
             type="text"
             name="name"
             autocomplete="off"
-            placeholder="Wolf's Dragoons Command Deck"
+            placeholder="Enter Deck Name"
           />
         </label>
 
@@ -64,7 +64,7 @@ async function handleSubmit(): Promise<void> {
           <button
             class="inline-flex items-center justify-center rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-500 to-violet-400 px-5 py-3 font-semibold text-white transition duration-150 hover:-translate-y-0.5 hover:border-violet-200 disabled:cursor-not-allowed disabled:opacity-60"
             type="submit"
-            :disabled="isSubmitting"
+            :disabled="isSubmitting || !isNameValid"
           >
             {{ isSubmitting ? 'Creating Deck...' : 'Create Deck' }}
           </button>

@@ -27,8 +27,8 @@ function createCommander(example = false): DeckCommander {
   const commander: CommanderCardDto = {
     id: crypto.randomUUID(),
     type: 'commander',
-    name: example ? 'Alicia Mercer' : '',
-    faction: example ? 'Wolf’s Dragoons' : '',
+    name: example ? 'Company Leader' : '',
+    faction: example ? 'Company Name' : '',
     createdAt: timestamp,
     updatedAt: timestamp,
   }

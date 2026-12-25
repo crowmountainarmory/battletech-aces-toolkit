@@ -384,7 +384,7 @@ function isLastMovementFilter(index: number): boolean {
       <article
         v-if="!printSide || printSide === 'movement'"
         aria-label="Movement side"
-        class="action-card-face aspect-7/5 flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-[#d6b38a]/60 bg-gradient-to-b from-[#8b5e3c] to-[#49301f] p-3 text-[#fff3e0] shadow-lg sm:p-4"
+        class="action-card-face aspect-7/5 w-full flex max-w-2xl flex-col overflow-y-auto rounded-2xl border border-[#d6b38a]/60 bg-gradient-to-b from-[#8b5e3c] to-[#49301f] p-3 text-[#fff3e0] shadow-lg sm:p-4"
       >
         <header class="mb-2 flex shrink-0 items-center justify-between gap-3">
           <div class="min-w-0">
@@ -524,7 +524,7 @@ function isLastMovementFilter(index: number): boolean {
       <article
         v-if="!printSide || printSide === 'combat'"
         aria-label="Combat side"
-        class="action-card-face aspect-7/5 flex w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-red-300/50 bg-gradient-to-b from-[#7f1d1d] to-[#2a0f12] p-3 text-red-50 shadow-lg sm:p-4"
+        class="action-card-face aspect-7/5 flex w-full max-w-2xl flex-col overflow-y-auto rounded-2xl border border-red-300/50 bg-gradient-to-b from-[#7f1d1d] to-[#2a0f12] p-3 text-red-50 shadow-lg sm:p-4"
       >
         <header class="mb-2 flex items-center justify-between gap-3">
           <div class="min-w-0">

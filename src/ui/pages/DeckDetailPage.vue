@@ -26,6 +26,7 @@ import DeckPrint from '../organisms/DeckPrint.vue'
 import TabbedFilterPalette from '../organisms/TabbedFilterPalette.vue'
 import PortraitDialog from '../organisms/PortraitDialog.vue'
 import { overflowingPrintArea } from '../printOverflow'
+import DeckWorkspaceMode from '../organisms/DeckWorkspaceMode.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
@@ -592,65 +593,73 @@ onBeforeUnmount(() => {
         </div>
 
         <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @print-deck="printDeck" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
+        <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @print-deck="printDeck" />
+        <p v-if="cardActionPending" class="text-sm text-slate-300">Updating workspace...</p>
+        <DeckWorkspaceMode v-else>
+          <template #commander>
+            <section aria-label="Commander Card Workspace">
+              <div class="flex gap-4 mb-2">
+                <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentSaved || cardActionPending" @click="saveToDeck">{{ currentSaved ? 'Saved to deck' : 'Save commander to deck' }}</button>
+                <button type="button" class="rounded-lg border border-violet-300/40 px-4 py-2 text-sm text-violet-50 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">Create New commander</button>
+              </div>
+              <div class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                <TabbedFilterPalette
+                  label="Commander filter type"
+                  :filters="filters"
+                  :selected-id="selectedFilterId"
+                  :allowed-types="['movement', 'combat']"
+                  default-type="combat"
+                  allow-custom
+                  :save-custom="createCustomFilterRecord"
+                  @select="selectedFilterId = selectedFilterId === $event ? null : $event"
+                  @drop="dropFilterOnPalette"
+                />
+                <CommanderCardTemplate
+                  :commander="commander"
+                  :mode="mode"
+                  :filters="filters"
+                  :selected-filter="selectedFilter"
+                  :photo-src="portraitSrc || undefined"
+                  @update-commander="updateCommander"
+                  @update-mode="updateMode"
+                  @drop="dropFilter"
+                  @remove="removeFilter"
+                  @move="(field, source, target) => moveFilter(field, source, field, target)"
+                  @add-selected="selectedFilter && addFilter($event, selectedFilter)"
+                  @error="actionError = $event"
+                  @choose-portrait="openPortraitDialog"
+                />
+              </div>
+            </section>
+          </template>
+          <template #action>
+            <section class="" aria-label="Action Card Workspace">
+              <div class="flex gap-4 mb-2">
+                <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentActionSaved || actionCardPending" @click="saveActionCardToDeck">{{ currentActionSaved ? 'Saved to deck' : 'Save action card to deck' }}</button>
+                <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="actionCardPending || !deck || !currentActionSaved" @click="createDeckActionCard">Create new action card</button>
+              </div>
+              <p v-if="actionCardPending" class="text-sm text-slate-300">Updating Action Card...</p>
+              <ActionCardTemplate
+                v-else-if="actionCard"
+                :details="actionCard"
+                :filters="filters"
+                :selected-filter="selectedFilter"
+                :save-custom="createCustomFilterRecord"
+                @update="updateActionCard"
+                @error="actionError = $event"
+                @select-filter="selectedFilterId = $event"
+              />
+              <p v-else class="text-sm text-slate-300">Create an Action Card to begin authoring its two sides.</p>
+            </section>
+          </template>
+        </DeckWorkspaceMode>
         <div class="mb-4 flex flex-wrap items-center gap-3">
-          <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentSaved || cardActionPending" @click="saveToDeck">{{ currentSaved ? 'Saved to deck' : 'Save commander to deck' }}</button>
-          <button type="button" class="rounded-lg border border-violet-300/40 px-4 py-2 text-sm text-violet-50 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">New commander</button>
-          <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="actionCardPending || !deck || !currentActionSaved" @click="createDeckActionCard">Create new action card</button>
+          
           <span v-if="!currentSaved" class="text-sm text-slate-300">Workspace draft saves locally. Add it to the deck before switching cards.</span>
         </div>
-        <p v-if="cardActionPending" class="text-sm text-slate-300">Updating workspace...</p>
-        <div v-else class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <TabbedFilterPalette
-            label="Commander filter type"
-            :filters="filters"
-            :selected-id="selectedFilterId"
-            :allowed-types="['movement', 'combat']"
-            default-type="combat"
-            allow-custom
-            :save-custom="createCustomFilterRecord"
-            @select="selectedFilterId = selectedFilterId === $event ? null : $event"
-            @drop="dropFilterOnPalette"
-          />
-          <CommanderCardTemplate
-            :commander="commander"
-            :mode="mode"
-            :filters="filters"
-            :selected-filter="selectedFilter"
-            :photo-src="portraitSrc || undefined"
-            @update-commander="updateCommander"
-            @update-mode="updateMode"
-            @drop="dropFilter"
-            @remove="removeFilter"
-            @move="(field, source, target) => moveFilter(field, source, field, target)"
-            @add-selected="selectedFilter && addFilter($event, selectedFilter)"
-            @error="actionError = $event"
-            @choose-portrait="openPortraitDialog"
-          />
-        </div>
-        <section class="mt-10 border-t border-violet-300/20 pt-6" aria-label="Action Cards">
-          <header class="mb-4">
-            <p class="m-0 text-xs font-bold uppercase tracking-wider text-amber-300">Action Cards</p>
-            <h2 class="my-1 text-2xl font-black text-violet-50">Role-based actions</h2>
-            <p class="m-0 text-sm text-slate-300">Action Card drafts save locally. Add them to the deck to create or open another card.</p>
-          </header>
-          <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @print-deck="printDeck" />
-          <div v-if="actionCard" class="mb-4 flex flex-wrap items-center gap-3">
-            <button type="button" class="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentActionSaved || actionCardPending" @click="saveActionCardToDeck">{{ currentActionSaved ? 'Saved to deck' : 'Save action card to deck' }}</button>
-            <span v-if="!currentActionSaved" class="text-sm text-slate-300">Save this draft to the deck before switching or creating another Action Card.</span>
-          </div>
-          <p v-if="actionCardPending" class="text-sm text-slate-300">Updating Action Card...</p>
-          <ActionCardTemplate
-            v-else-if="actionCard"
-            :details="actionCard"
-            :filters="filters"
-            :selected-filter="selectedFilter"
-            :save-custom="createCustomFilterRecord"
-            @update="updateActionCard"
-            @error="actionError = $event"
-            @select-filter="selectedFilterId = $event"
-          />
-          <p v-else class="text-sm text-slate-300">Create an Action Card to begin authoring its two sides.</p>
-        </section>
+        
+        
+        
         <PortraitDialog v-if="portraitDialog" :aspect="portraitAspect" :uploads="portraitUploads" @close="portraitDialog = false" @select="selectPortrait" />
       </template>
     </section>
