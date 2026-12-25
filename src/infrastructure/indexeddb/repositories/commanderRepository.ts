@@ -1,6 +1,7 @@
 import type { CommanderCardDto, CommanderModeDto } from '../dto/card'
 import type { DeckDto } from '../dto/deck'
 import type { UploadedPortrait } from '../dto/portrait'
+import { cloneCommanderPortrait, nextCommanderMode } from '../../../application/commanders'
 import { objectStoreNames, openToolkitDatabase } from '../database'
 
 export interface DeckCommander {
@@ -22,20 +23,22 @@ function transactionToPromise(transaction: IDBTransaction): Promise<void> {
   })
 }
 
-function createCommander(example = false): DeckCommander {
+function createCommander(example = false, previous?: DeckCommander): DeckCommander {
   const timestamp = new Date().toISOString()
+  const portrait = cloneCommanderPortrait(previous?.commander.portrait)
   const commander: CommanderCardDto = {
     id: crypto.randomUUID(),
     type: 'commander',
-    name: example ? 'Company Leader' : '',
-    faction: example ? 'Company Name' : '',
+    name: previous ? previous.commander.name : (example ? 'Company Leader' : ''),
+    faction: previous ? previous.commander.faction : (example ? 'Company Name' : ''),
+    ...(portrait ? { portrait } : {}),
     createdAt: timestamp,
     updatedAt: timestamp,
   }
   const mode: CommanderModeDto = {
     id: crypto.randomUUID(),
     commanderCardId: commander.id,
-    mode: 'A',
+    mode: previous ? nextCommanderMode(previous.mode.mode) : 'A',
     orders: example ? ['Advance', 'Engage', 'Coordinate'] : [],
     redTargetFilters: example ? ['Highest Armor', 'Objective'] : [],
     yellowTargetFilters: example ? ['Lowest TMM', 'Lowest Armor'] : [],
@@ -194,8 +197,12 @@ export async function changeWorkspaceCommander(deckId: string, commanderId?: str
     const currentId = deck.workspaceCommanderCardId ?? deck.commanderCardId
     if (currentId && !ids.includes(currentId)) throw new Error('Save the current commander to the deck before switching cards.')
     if (commanderId && !ids.includes(commanderId)) throw new Error('That commander is not in this deck.')
-    const result = commanderId ? await readCommander(transaction, commanderId) : createCommander()
-    if (!commanderId) {
+    let result: DeckCommander
+    if (commanderId) {
+      result = await readCommander(transaction, commanderId)
+    } else {
+      const previous = currentId ? await readCommander(transaction, currentId) : undefined
+      result = createCommander(false, previous)
       transaction.objectStore(objectStoreNames.commanderCards).add(result.commander)
       transaction.objectStore(objectStoreNames.commanderModes).add(result.mode)
     }

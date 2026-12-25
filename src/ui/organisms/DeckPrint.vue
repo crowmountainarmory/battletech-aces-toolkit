@@ -80,7 +80,9 @@ defineProps<{
 
 .deck-print-action {
   width: 672px;
-  zoom: 0.5;
+  height: 480px;
+  transform: scale(0.5);
+  transform-origin: top left;
 }
 
 .deck-print-root .action-print-template > div {
