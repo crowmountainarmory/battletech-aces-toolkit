@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
         <section aria-label="Order Card deck tray" class="mb-5 overflow-hidden rounded-xl border border-sky-300/30 bg-slate-950/60">
           <div class="flex items-center justify-between gap-4 px-4 py-3 text-sky-50">
             <span class="font-bold">Order Cards <span class="ml-1 rounded-full bg-sky-700/60 px-2 py-0.5 text-sm">{{ savedOrderCards.length }}</span></span>
-            <button type="button" class="rounded-lg border border-sky-300/40 px-3 py-1.5 text-sm hover:bg-sky-500/20 disabled:opacity-50" :disabled="orderCardPending || printPending" @click="printDeck">Print deck / Save PDF</button>
+            <button type="button" class="rounded-lg border border-sky-300/40 px-3 py-1.5 text-sm hover:bg-sky-500/20 disabled:opacity-50" :disabled="!canPrint || orderCardPending || printPending" @click="printDeck">Print deck / Save PDF</button>
           </div>
           <div class="flex flex-wrap gap-2 border-t border-sky-300/20 p-3">
             <button
