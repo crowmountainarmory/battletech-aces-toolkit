@@ -65,6 +65,33 @@ export async function createDeck(input: CreateDeckDto): Promise<DeckDto> {
   }
 }
 
+export async function updateDeckName(id: string, input: string): Promise<void> {
+  const name = normalizeDeckName(input)
+  if (!name) throw new Error('Deck name is required.')
+
+  const database = await openToolkitDatabase()
+  try {
+    const transaction = database.transaction(objectStoreNames.decks, 'readwrite')
+    const finished = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
+    }).then(() => null, (error: unknown) => error)
+    try {
+      const store = transaction.objectStore(objectStoreNames.decks)
+      const deck = await requestToPromise(store.get(id) as IDBRequest<DeckDto | undefined>)
+      if (!deck) throw new Error('Deck not found.')
+      await requestToPromise(store.put({ ...deck, name, updatedAt: new Date().toISOString() }))
+      const error = await finished
+      if (error) throw error
+    } catch (error) {
+      await finished
+      throw error
+    }
+  } finally {
+    database.close()
+  }
+}
+
 export async function openDeck(id: string): Promise<DeckDto | null> {
   const database = await openToolkitDatabase()
 

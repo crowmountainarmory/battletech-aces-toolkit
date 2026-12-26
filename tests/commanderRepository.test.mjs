@@ -172,6 +172,10 @@ class FakeTransactionalStore {
     }, this.store.name)
   }
 
+  getAll() {
+    return this.transaction.request(() => this.transaction.records(this.store), this.store.name)
+  }
+
   add(record) {
     return this.transaction.request(() => {
       const key = record[this.store.keyPath]
@@ -271,6 +275,23 @@ before(async () => {
 
 after(async () => {
   await vite?.close()
+})
+
+test('renames a deck without losing its workspace and rejects invalid names', async () => {
+  const deck = await deckRepository.createDeck({ name: 'Original' })
+  const card = await commanderRepository.getOrCreateDeckCommander(deck.id)
+  await commanderRepository.addWorkspaceCommanderToDeck(deck.id, card.commander.id)
+
+  await deckRepository.updateDeckName(deck.id, '  New   Name  ')
+  const renamed = await deckRepository.openDeck(deck.id)
+  assert.equal(renamed.name, 'New Name')
+  assert.deepEqual(renamed.commanderCardIds, [card.commander.id])
+  assert.equal(renamed.workspaceCommanderCardId, card.commander.id)
+  assert.equal((await deckRepository.listDecks()).find(item => item.id === deck.id).name, 'New Name')
+
+  await assert.rejects(deckRepository.updateDeckName(deck.id, '  '), /name is required/i)
+  await assert.rejects(deckRepository.updateDeckName('missing', 'Name'), /not found/i)
+  assert.equal((await deckRepository.openDeck(deck.id)).name, 'New Name')
 })
 
 test('nextCommanderMode increments alphabetical letters and wraps Z to A', () => {
