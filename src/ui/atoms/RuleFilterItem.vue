@@ -42,7 +42,12 @@ function handleCustomIconError(event: Event, iconName: string): void {
     :title="typeof item === 'string' ? item : item.label"
   >
     <template v-for="(part, index) in customParts" :key="index">
-      <span>{{ part.prefix }}</span><template v-if="part.iconName"><img v-if="displayCustomPart(part).iconUrl" :src="displayCustomPart(part).iconUrl" :alt="part.iconName" class="inline-block h-4 w-4 align-middle" :class="{ '!w-10': ['red', 'yellow', 'blue'].includes(part.iconName) }" @error="handleCustomIconError($event, part.iconName)" /><span v-else>{{ part.iconName }}</span></template><span>{{ part.postfix }}</span>
+      <span>{{ part.prefix }}</span>
+      <template v-if="part.iconName">
+        <img v-if="displayCustomPart(part).iconUrl" :src="displayCustomPart(part).iconUrl" :alt="part.iconName" class="inline-block h-4 w-4 align-middle" :class="{ '!w-10': ['red', 'yellow', 'blue'].includes(part.iconName) }" @error="handleCustomIconError($event, part.iconName)" />
+        <span v-else>{{ part.iconName }}</span>
+      </template>
+      <span>{{ part.postfix }}</span>
     </template>
   </span>
   <span

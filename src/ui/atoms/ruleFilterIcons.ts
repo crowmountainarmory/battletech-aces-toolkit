@@ -43,6 +43,7 @@ export function displayRuleListItem(item: RuleListItem, isRuleFilter: boolean): 
     : iconName === 'red' ? /^red\s+/i
     : iconName === 'yellow' ? /^yellow\s+/i
     : iconName === 'blue' ? /^blue\s+/i
+    : iconName === 'range' ? /^range\s+/i
     : null
   const match = prefix?.exec(label)
   const remainingLabel = match ? label.slice(match[0].length) : label
