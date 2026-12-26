@@ -572,7 +572,6 @@ onBeforeUnmount(() => {
         <div>
           <p class="m-0 text-xs font-bold uppercase tracking-wider text-violet-300">Deck workspace</p>
           <h1 class="my-1 text-3xl font-black text-violet-50">{{ deck?.name ?? 'Deck' }}</h1>
-          <p v-if="deck" class="m-0 text-sm text-slate-300">Commander and Action Cards · changes save locally</p>
         </div>
         <RouterLink class="rounded-xl border border-violet-300/40 px-4 py-2 text-sm text-violet-50 no-underline hover:bg-violet-500/10" to="/">Back to Landing</RouterLink>
       </header>
