@@ -1,8 +1,9 @@
 import type { OrderCardDto, OrderCardFilterDto, OrderCardPhase, OrderCardRangeBracket } from '../infrastructure/indexeddb/dto/card'
+import { maxActionCardMovementFilters, maxMovementTargetFilters } from './actionCards'
 
 export const maxOrderCardFilters = 4
-export const maxOrderCardMovementFilters = 6
-export const maxOrderCardTargetFilters = 2
+export const maxOrderCardMovementFilters = maxActionCardMovementFilters
+export const maxOrderCardTargetFilters = maxMovementTargetFilters
 
 const phases: OrderCardPhase[] = ['movement', 'combat', 'both']
 const rangeBrackets: OrderCardRangeBracket[] = ['short', 'medium', 'long', 'extreme']

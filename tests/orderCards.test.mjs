@@ -28,7 +28,7 @@ function draft() {
   return createOrderCardDraft('deck-1', 17, () => `id-${++nextId}`, '2026-01-01T00:00:00.000Z')
 }
 
-test('Order Card drafts include a phase, portrait-ready content, and a named range filter', () => {
+test('Order Card drafts include a phase, landscape-ready content, and a named range filter', () => {
   const card = draft()
   assert.equal(card.type, 'order')
   assert.equal(card.orderNumber, 17)
@@ -59,6 +59,14 @@ test('Order Card validation rejects invalid numbers, phases, excess filters, and
     ...card,
     filters: [{ ...card.filters[0], movementFilterIds: ['movement-1', 'movement-1'] }],
   }), /unique, non-empty IDs/i)
+  assert.throws(() => validateOrderCard({
+    ...card,
+    filters: [{ ...card.filters[0], movementFilterIds: ['movement-1', 'movement-2', 'movement-3', 'movement-4', 'movement-5'] }],
+  }), /at most 4 movement filters/i)
+  assert.throws(() => validateOrderCard({
+    ...card,
+    filters: [{ ...card.filters[0], targetFilterIds: ['target-1', 'target-2', 'target-3'] }],
+  }), /at most 2 target filters/i)
 })
 
 test('the editable Order Card keeps the palette at left and presents inline flavor text beside filters', async () => {
@@ -74,6 +82,7 @@ test('the editable Order Card keeps the palette at left and presents inline flav
   assert.match(html, /aria-label="Order Card filter 1 range bracket"/)
   assert.match(html, /Drop movement filters here/)
   assert.match(html, /aspect-\[7\/5\]/)
+  assert.match(html, /group-hover:opacity-100/)
 })
 
 test('Order Card print pages paginate eight landscape cards and generate a matching Action Card reverse sheet', async () => {

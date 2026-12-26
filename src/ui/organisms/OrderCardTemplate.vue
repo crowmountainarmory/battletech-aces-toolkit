@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { effectiveInlineText, snapshotInlineSegments } from '../../application/inlineText'
 import { insertRuleFilter, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
-import { maxMovementTargetFilters, resolveActionCardConditionFilter } from '../../application/actionCards'
-import { maxOrderCardFilters, maxOrderCardMovementFilters } from '../../application/orderCards'
+import { resolveActionCardConditionFilter } from '../../application/actionCards'
+import { maxOrderCardFilters, maxOrderCardMovementFilters, maxOrderCardTargetFilters } from '../../application/orderCards'
 import type { OrderCardDto, OrderCardFilterDto, OrderCardRangeBracket, RuleFilterDto, RuleFilterType, CustomMovementFilterPart, InlineTextSegment } from '../../infrastructure/indexeddb/dto/card'
 import type { FilterDrag } from '../../application/commanderFilters'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
@@ -135,7 +135,7 @@ function groupItems(field: string): string[] {
 }
 
 function groupLimit(field: string): number {
-  return field.startsWith('target:') ? maxMovementTargetFilters : maxOrderCardMovementFilters
+  return field.startsWith('target:') ? maxOrderCardTargetFilters : maxOrderCardMovementFilters
 }
 
 function dropFilter(field: string, index: number, data: string): void {
@@ -316,8 +316,8 @@ function moveFilter(index: number, direction: -1 | 1): void {
         </section>
         <section aria-label="Order Card filters" class="flex min-h-0 min-w-0 flex-col gap-1 overflow-y-auto rounded-lg border border-sky-900/20 bg-sky-900/5 p-1.5">
           <h3 class="m-0 text-center text-[0.65rem] font-extrabold uppercase tracking-wide text-sky-950">Filters</h3>
-          <fieldset v-for="(filter, index) in card.filters" :key="filter.id" class="relative min-w-0 rounded border border-sky-900/20 bg-white/75 p-1.5">
-            <div v-if="!printSide" data-filter-controls class="absolute -top-5 right-0 z-10 flex rounded bg-sky-950 text-xs text-white">
+          <fieldset v-for="(filter, index) in card.filters" :key="filter.id" class="group relative min-w-0 rounded border border-sky-900/20 bg-white/75 p-1.5">
+            <div v-if="!printSide" data-filter-controls class="pointer-events-none absolute -top-5 right-0 z-10 flex rounded bg-sky-950 text-xs text-white opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
               <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || index === 0" :aria-label="`Move ${filter.name || `Filter ${index + 1}`} filter left`" title="Move left" @click="moveFilter(index, -1)">←</button>
               <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || index === card.filters.length - 1" :aria-label="`Move ${filter.name || `Filter ${index + 1}`} filter right`" title="Move right" @click="moveFilter(index, 1)">→</button>
               <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || card.filters.length <= 1" :aria-label="`Remove ${filter.name || `Filter ${index + 1}`} filter`" title="Remove filter" @click="removeFilter(index)">×</button>
@@ -363,7 +363,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :items="filter.targetFilterIds ?? []"
               :filters="filters"
               :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
-              :max-items="maxMovementTargetFilters"
+              :max-items="maxOrderCardTargetFilters"
               hide-heading
               appearance="light"
               help-text="Drop up to two target filters here"
