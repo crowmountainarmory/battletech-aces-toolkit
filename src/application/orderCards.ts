@@ -15,6 +15,7 @@ export function createOrderCardDraft(
   const cardId = id()
   return {
     id: cardId,
+    type: 'order',
     deckId,
     orderNumber,
     name: 'New Order',

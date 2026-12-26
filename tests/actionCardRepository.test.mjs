@@ -169,14 +169,19 @@ class FakeTransactionalStore {
   index(name) {
     const keyPath = this.store.indexes.get(name)
     if (!keyPath) throw new Error(`Unknown index: ${name}`)
+    const indexValue = (record) => Array.isArray(keyPath)
+      ? keyPath.map((key) => record[key])
+      : record[keyPath]
     return {
       getAll: (value) => this.transaction.request(
         () => this.transaction.records(this.store).filter((record) => {
-          const indexValue = Array.isArray(keyPath)
-            ? keyPath.map((key) => record[key])
-            : record[keyPath]
-          return value === undefined || JSON.stringify(indexValue) === JSON.stringify(value)
+          return value === undefined || JSON.stringify(indexValue(record)) === JSON.stringify(value)
         }),
+        this.name,
+      ),
+      get: (value) => this.transaction.request(
+        () => this.transaction.records(this.store).find((record) =>
+          JSON.stringify(indexValue(record)) === JSON.stringify(value)),
         this.name,
       ),
     }
@@ -264,6 +269,7 @@ let repository
 let fakeIndexedDB
 let databaseModule
 let filterRepository
+let orderRepository
 let createCustomMovementFilter
 let createCustomFilter
 
@@ -273,6 +279,7 @@ before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   repository = await server.ssrLoadModule('/src/infrastructure/indexeddb/repositories/actionCardRepository.ts')
   filterRepository = await server.ssrLoadModule('/src/infrastructure/indexeddb/repositories/ruleFilterRepository.ts')
+  orderRepository = await server.ssrLoadModule('/src/infrastructure/indexeddb/repositories/orderCardRepository.ts')
   ;({ createCustomMovementFilter, createCustomFilter } = await server.ssrLoadModule('/src/application/customMovementFilters.ts'))
   databaseModule = await server.ssrLoadModule('/src/infrastructure/indexeddb/database.ts')
   const database = await databaseModule.openToolkitDatabase()
@@ -415,9 +422,44 @@ test('a saved combat card keeps its legacy single filter link when loaded', asyn
     id: 'legacy-link', combatCardId: created.combatCard.id, ruleFilterId: combatFilter.id,
     filterGroup: 'target', sortOrder: 0, createdAt: 'then', updatedAt: 'then',
   })
+
   const loaded = (await repository.listActionCards('deck-1')).find((card) => card.actionCard.id === created.actionCard.id)
   assert.deepEqual(loaded.combatFilterIds, [combatFilter.id])
   stores.get('combatCardRuleFilterLinks').records.delete('legacy-link')
+})
+
+test('Order Cards persist per deck, select a workspace card, and validate movement filter references', async () => {
+  const first = await orderRepository.createOrderCard('deck-1')
+  const second = await orderRepository.createOrderCard('deck-1')
+  const stores = fakeIndexedDB.database.stores
+  assert.equal(first.orderNumber, 0)
+  assert.equal(second.orderNumber, 1)
+  assert.equal(stores.get('orderCards').records.size, 2)
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.id), [first.id, second.id])
+
+  await orderRepository.selectWorkspaceOrderCard('deck-1', first.id)
+  assert.equal((await orderRepository.getWorkspaceOrderCard('deck-1')).id, first.id)
+
+  const movement = [...stores.get('ruleFilters').records.values()].find((filter) => filter.type === 'movement')
+  const combat = [...stores.get('ruleFilters').records.values()].find((filter) => filter.type === 'combat')
+  assert.ok(movement)
+  assert.ok(combat)
+  const saved = await orderRepository.saveOrderCard({
+    ...first,
+    orderNumber: 7,
+    name: 'Advance',
+    phase: 'movement',
+    flavorText: 'Move when clear.',
+    filters: [{ ...first.filters[0], movementFilterIds: [movement.id] }],
+  })
+  assert.equal(saved.name, 'Advance')
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [1, 7])
+  await assert.rejects(orderRepository.saveOrderCard({ ...second, orderNumber: 7 }), /already used/i)
+  await assert.rejects(orderRepository.saveOrderCard({
+    ...saved,
+    filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
+  }), /movement filter is unavailable or has the wrong type/i)
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [1, 7])
 })
 
 test('movement target filters reject new combat filters without changing saved data', async () => {

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import { createServer } from 'vite'
+
+let server
+let createOrderCardDraft
+let validateOrderCard
+let buildDeckPrintPages
+let DeckPrint
+let OrderCardTemplate
+
+before(async () => {
+  server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  ;({ createOrderCardDraft, validateOrderCard } = await server.ssrLoadModule('/src/application/orderCards.ts'))
+  ;({ buildDeckPrintPages } = await server.ssrLoadModule('/src/application/deckPrint.ts'))
+  ;({ default: DeckPrint } = await server.ssrLoadModule('/src/ui/organisms/DeckPrint.vue'))
+  ;({ default: OrderCardTemplate } = await server.ssrLoadModule('/src/ui/organisms/OrderCardTemplate.vue'))
+})
+
+after(async () => {
+  await server?.close()
+})
+
+function draft() {
+  let nextId = 0
+  return createOrderCardDraft('deck-1', 17, () => `id-${++nextId}`, '2026-01-01T00:00:00.000Z')
+}
+
+test('Order Card drafts include a phase, portrait-ready content, and a named range filter', () => {
+  const card = draft()
+  assert.equal(card.type, 'order')
+  assert.equal(card.orderNumber, 17)
+  assert.equal(card.phase, 'both')
+  assert.equal(card.name, 'New Order')
+  assert.equal(card.filters.length, 1)
+  assert.deepEqual(card.filters[0], {
+    id: 'id-2',
+    name: 'Filter 1',
+    condition: null,
+    rangeBracket: 'short',
+    movementFilterIds: [],
+  })
+  assert.deepEqual(validateOrderCard(card).filters[0].movementFilterIds, [])
+})
+
+test('Order Card validation rejects invalid numbers, phases, excess filters, and duplicate movement references', () => {
+  const card = draft()
+  assert.throws(() => validateOrderCard({ ...card, orderNumber: 1000 }), /between 000 and 999/i)
+  assert.throws(() => validateOrderCard({ ...card, phase: 'support' }), /phase is invalid/i)
+  assert.throws(() => validateOrderCard({
+    ...card,
+    filters: Array.from({ length: 5 }, (_, index) => ({ ...card.filters[0], id: `filter-${index}` })),
+  }), /between one and 4 filters/i)
+  assert.throws(() => validateOrderCard({
+    ...card,
+    filters: [{ ...card.filters[0], movementFilterIds: ['movement-1', 'movement-1'] }],
+  }), /unique, non-empty IDs/i)
+})
+
+test('the editable Order Card keeps the palette at left and presents inline flavor text beside filters', async () => {
+  const html = await renderToString(createSSRApp(OrderCardTemplate, {
+    card: draft(),
+    filters: [],
+    selectedFilter: null,
+  }))
+  assert.match(html, /xl:grid-cols-\[minmax\(12rem,0\.8fr\)_minmax\(0,1\.3fr\)\]/)
+  assert.match(html, /Movement filters/)
+  assert.match(html, /Combat filters/)
+  assert.match(html, /aria-label="Order Card flavor text"/)
+  assert.match(html, /aria-label="Order Card filter 1 range bracket"/)
+  assert.match(html, /Drop movement filters here/)
+  assert.match(html, /aspect-\[5\/7\]/)
+})
+
+test('Order Card print pages paginate three portrait cards and generate the Action Card reverse', async () => {
+  const cards = Array.from({ length: 4 }, (_, index) => ({
+    ...draft(),
+    id: `order-${index}`,
+    orderNumber: index,
+    name: `Order ${index}`,
+  }))
+  const pages = buildDeckPrintPages([], [], cards)
+  assert.deepEqual(pages.map((page) => [page.kind, page.cards.length]), [['order', 3], ['order', 1]])
+
+  const html = await renderToString(createSSRApp(DeckPrint, { pages: [pages[0]], filters: [], portraits: {} }))
+  assert.equal((html.match(/aria-label="Order Card front"/g) ?? []).length, 3)
+  assert.equal((html.match(/aria-label="Order Card back"/g) ?? []).length, 3)
+  assert.equal((html.match(/>Action Card<\/article>/g) ?? []).length, 3)
+  assert.match(html, /class="deck-print-orders"/)
+  assert.doesNotMatch(html, /Available filters/)
+})

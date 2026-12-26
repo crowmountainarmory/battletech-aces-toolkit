@@ -1,7 +1,7 @@
 import type { Uuid } from './deck'
 import type { AcesIconName } from './acesIcon'
 
-export type CardType = 'movement' | 'combat' | 'commander'
+export type CardType = 'movement' | 'combat' | 'commander' | 'order'
 export type MovementProfile = string
 export type RuleFilterType = 'movement' | 'combat'
 export type CombatRuleFilterGroup = 'target'
@@ -70,8 +70,8 @@ export interface OrderCardFilterDto {
   movementFilterIds: Uuid[]
 }
 
-export interface OrderCardDto {
-  id: Uuid
+export interface OrderCardDto extends BaseCardDto {
+  type: 'order'
   deckId: Uuid
   orderNumber: number
   name: string
@@ -187,4 +187,4 @@ export interface CommanderModeRuleFilterLinkDto {
   updatedAt: string
 }
 
-export type CardDto = MovementCardDto | CombatCardDto | CommanderCardDto
+export type CardDto = MovementCardDto | CombatCardDto | CommanderCardDto | OrderCardDto

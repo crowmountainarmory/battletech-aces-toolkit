@@ -107,10 +107,6 @@ function removeFilter(index: number): void {
   emit('error', '')
 }
 
-function groupItems(field: string): string[] {
-  return props.card.filters.find((filter) => fieldFor(filter.id) === field)?.movementFilterIds ?? []
-}
-
 function updateGroups(groups: Record<string, string[]>): void {
   update({
     filters: props.card.filters.map((filter) => ({
@@ -322,6 +318,7 @@ function addSelectedFilter(field: string): void {
               :max-items="maxOrderCardMovementFilters"
               hide-heading
               appearance="light"
+              help-text="Drop movement filters here"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"

@@ -82,6 +82,7 @@ const orderCardSaves = createDebouncedSave(
     const index = savedOrderCards.value.findIndex((item) => item.id === saved.id)
     if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(saved))
     else savedOrderCards.value.push(snapshotOrderCard(saved))
+    savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
     orderCardSaveError.value = ''
   },
   (error) => {
@@ -136,6 +137,7 @@ function updateOrderCard(card: OrderCardDto): void {
   orderCard.value = snapshot
   const index = savedOrderCards.value.findIndex((item) => item.id === card.id)
   if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(snapshot))
+  savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
   orderCardSaves.schedule(snapshot)
 }
 
