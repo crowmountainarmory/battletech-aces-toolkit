@@ -32,6 +32,18 @@ input {
   font: inherit;
 }
 
+input:not([type]),
+input[type='text'],
+input[type='search'],
+input[type='email'],
+input[type='url'],
+input[type='tel'],
+input[type='password'],
+textarea,
+[contenteditable='true'] {
+  cursor: text;
+}
+
 a {
   color: inherit;
 }
