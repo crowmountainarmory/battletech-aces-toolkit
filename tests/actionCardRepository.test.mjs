@@ -432,8 +432,8 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
   const first = await orderRepository.createOrderCard('deck-1')
   const second = await orderRepository.createOrderCard('deck-1')
   const stores = fakeIndexedDB.database.stores
-  assert.equal(first.orderNumber, 0)
-  assert.equal(second.orderNumber, 1)
+  assert.equal(first.orderNumber, 1)
+  assert.equal(second.orderNumber, 2)
   assert.equal(stores.get('orderCards').records.size, 2)
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.id), [first.id, second.id])
 
@@ -453,13 +453,13 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
     filters: [{ ...first.filters[0], movementFilterIds: [movement.id] }],
   })
   assert.equal(saved.name, 'Advance')
-  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [1, 7])
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
   await assert.rejects(orderRepository.saveOrderCard({ ...second, orderNumber: 7 }), /already used/i)
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
   }), /movement filter is unavailable or has the wrong type/i)
-  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [1, 7])
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
 })
 
 test('movement target filters reject new combat filters without changing saved data', async () => {

@@ -89,7 +89,7 @@ export async function createOrderCard(deckId: string): Promise<OrderCardDto> {
     if (!deck) throw new Error('The deck no longer exists.')
     const store = transaction.objectStore(objectStoreNames.orderCards)
     const cards = await requestToPromise(store.index('deckId').getAll(deckId) as IDBRequest<OrderCardDto[]>)
-    const nextOrderNumber = cards.reduce((highest, card) => Math.max(highest, card.orderNumber), -1) + 1
+    const nextOrderNumber = cards.reduce((highest, card) => Math.max(highest, card.orderNumber), 0) + 1
     if (nextOrderNumber > 999) throw new Error('This deck already has the maximum number of Order Cards.')
     const card = createOrderCardDraft(deckId, nextOrderNumber)
     const now = new Date().toISOString()
