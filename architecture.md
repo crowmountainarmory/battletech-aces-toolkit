@@ -65,16 +65,17 @@ Applied to this app:
 
 ### Core Entities
 - **Action Card**: role-grouped aggregate that references exactly one Movement Card and one Combat Card. Multiple Action Cards may share the same role.
+- **Order Card**: deck-owned card with an order number, name, Movement/Combat/Both phase, inline-filter flavor text, and one to four conditional filters. Each filter has a name, range bracket, and up to six ordered movement Rule Filters.
 - **Movement Card**: UUID identity, unit role, and a default order number. Each has 1-4 ordered Movement Filters, grouped by aggressive/balanced/cautious profile.
 - **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `movement`-typed target filters, and an ordered list of Movement Filter Actions. Existing combat targets and legacy movement type values are retained when older records are read and saved; legacy single target filters are converted on read.
 - **Movement Filter Action**: an ordered action within a Movement Filter. Each action references a `movement`-typed Rule Filter.
 - **Combat Card**: UUID identity, role, up to five ordered combat Rule Filter selections, an ordered overheat text list, and a default order number.
 - **Commander Card**: UUID identity, commander name, faction, and one or more commander modes.
 - **Commander Mode**: per-commander configuration identified by a single-character mode (such as `A`, `B`, `C`) plus orders, ordered Rule Filter target groups, support orders, and strategy decisions.
-- **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, timestamps, and recent-use metadata.
+- **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, Order Cards, a workspace Order Card, timestamps, and recent-use metadata.
 - **Deck Card Link**: ordered join record associating a deck with an Action Card.
-- **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and overflow onto additional letter-size sheets at card scale.
-- **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander cards and Action Cards wherever a filter of their type is accepted.
+- **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and Order Cards, which print in portrait with an automatically generated “Action Card” reverse.
+- **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander, Action, and Order Cards wherever a filter of their type is accepted.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
 - **Simulation Profile** (future): external mapping and run configuration.
 - **Garbage Collection** (future): clean up orphaned data (cards filters, etc) with a background process that scans the database after loading to find and remove this data.
@@ -90,6 +91,7 @@ Applied to this app:
 - Deck and Card use a **many-to-many** relationship, but deck composition is specialized by card type.
 - A Deck can contain multiple saved Commander Cards and has one current workspace commander, which may be an unsaved draft.
 - Each Commander Card can contain many Commander Modes.
+- Order Cards belong to one deck, are saved locally as they are edited, and use an explicit workspace ID on the deck. Their inline flavor/condition references may use Movement or Combat Rule Filters; their filter action lists may reference only Movement Rule Filters.
 - Movement Filters belong to exactly one Movement Card and are grouped/ordered by profile (aggressive/balanced/cautious), with up to 4 filters per card.
 - Movement Filter Actions belong to exactly one Movement Filter and are ordered many-to-many references to `movement`-typed Rule Filters.
 - Combat card target entries are ordered Rule Filter links (`sortOrder`); an Action Card's combat side holds at most five. Database version 11 relaxes the former one-link-per-card index on `combatCardId`; existing single links load as a one-item list.
@@ -138,6 +140,7 @@ Persist optional evaluation traces for replay/debugging:
 - `actionCards`
 - `commanderCards`
 - `commanderModes`
+- `orderCards`
 - `ruleFilters`
 - `movementFilters`
 - `movementFilterActions`
@@ -162,6 +165,7 @@ Persist optional evaluation traces for replay/debugging:
 - combat-card rule-filter links by `combatCardId`, `ruleFilterId`, `combatCardId + filterGroup + sortOrder`
 - commander-mode rule-filter links by `commanderModeId`, `ruleFilterId`, `commanderModeId + filterGroup + sortOrder`
 - decks by `name`, `updatedAt`, `lastUsedAt`
+- Order Cards by `deckId`, unique `deckId + orderNumber`, and `updatedAt`
 - deck-card links by `deckId`, `cardId`, `deckId + sortOrder`
 - deck movement/combat pairs by `deckId`, `movementCardId`, `combatCardId`, `deckId + movementOrderNumber`
 - rules by `trigger`, `priority`, `updatedAt`
@@ -170,6 +174,7 @@ Persist optional evaluation traces for replay/debugging:
 ## 7.3 DTO Modeling Guidance
 - Store Movement and Combat cards independently so they can be authored and reused separately.
 - Store Action Cards as role-grouped aggregates that reference their Movement and Combat side records. Use ordered deck-card links for deck membership without converting existing deck pair records.
+- Store Order Cards as deck-owned records with inline text segments and ordered embedded filter arrays; each embedded movement filter references existing Movement Rule Filters by ID. The deck stores the active Order Card workspace ID.
 - Store Commander Modes separately from Commander Cards so one commander can expose many modes without duplicating name/faction data.
 - Store Rule Filters in their own table and reference them through ordered join records rather than duplicating rule text inside cards.
 - The commander workspace stores cards and modes in IndexedDB. Deck records hold ordered saved commander IDs and the current workspace ID; legacy `commanderCardId` records are treated as saved cards without a schema migration. Drafts are persisted locally but must be added to the deck before switching. Its mode filter arrays accept filter IDs for library entries and retain legacy text entries.
