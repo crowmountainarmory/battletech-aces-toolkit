@@ -24,9 +24,13 @@ export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
   { type: 'combat', key: 'red-command-list', label: 'Red Command List', description: null, iconName: 'red' },
   { type: 'combat', key: 'blue-command-list', label: 'Blue Command List', description: null, iconName: 'blue' },
   { type: 'combat', key: "hit-target's-rear", label: "Hit Target's Rear", description: null, iconName: null },
-  { type: 'movement', key: 'bracket-any', label: 'Bracket Any', description: null, iconName: 'range_bracket' },
-  { type: 'movement', key: 'bracket-nearest', label: 'Bracket Nearest', description: null, iconName: 'range_bracket' },
-  { type: 'movement', key: 'in-range', label: 'In Range', description: null, iconName: 'in_range' }
+  { type: 'movement', key: 'range-any', label: 'Range Any', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-nearest', label: 'Range Nearest', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-6', label: 'Range 6"', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-8', label: 'Range 8"', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-12', label: 'Range 12"', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-18', label: 'Range 18"', description: null, iconName: 'range' },
+  { type: 'movement', key: 'range-24', label: 'Range 24"', description: null, iconName: 'range' },
 ]
 
 export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
