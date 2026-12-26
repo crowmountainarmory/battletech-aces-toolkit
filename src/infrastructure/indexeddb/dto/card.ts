@@ -67,6 +67,7 @@ export interface OrderCardFilterDto {
   condition: string | null
   conditionInlineText?: InlineTextSegment[]
   rangeBracket: OrderCardRangeBracket
+  targetFilterIds: Uuid[]
   movementFilterIds: Uuid[]
 }
 

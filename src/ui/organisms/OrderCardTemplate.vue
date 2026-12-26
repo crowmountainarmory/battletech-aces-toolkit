@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { effectiveInlineText, snapshotInlineSegments } from '../../application/inlineText'
 import { insertRuleFilter, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
-import { maxOrderCardFilters, maxOrderCardMovementFilters } from '../../application/orderCards'
+import { maxMovementTargetFilters, resolveActionCardConditionFilter } from '../../application/actionCards'
+import { maxActionCardMovementFilters, maxOrderCardFilters } from '../../application/orderCards'
 import type { OrderCardDto, OrderCardFilterDto, OrderCardRangeBracket, RuleFilterDto, RuleFilterType, CustomMovementFilterPart, InlineTextSegment } from '../../infrastructure/indexeddb/dto/card'
 import type { FilterDrag } from '../../application/commanderFilters'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
@@ -24,11 +25,15 @@ const emit = defineEmits<{
 }>()
 
 const rangeBrackets: OrderCardRangeBracket[] = ['short', 'medium', 'long', 'extreme']
-const fields = computed(() => props.card.filters.map((filter) => fieldFor(filter.id)))
+const fields = computed(() => props.card.filters.flatMap((filter) => [filter.id, targetField(filter.id)]))
 const editorFlavorText = computed(() => effectiveInlineText(props.card.flavorText, props.card.flavorTextInlineText))
 
 function fieldFor(id: string): string {
-  return `order-filter:${id}`
+  return id
+}
+
+function targetField(id: string): string {
+  return `target:${id}`
 }
 
 function update(patch: Partial<OrderCardDto>): void {
@@ -81,6 +86,11 @@ function resolveInlineFilter(data: string): InlineTextSegment {
   }
 }
 
+function resolveConditionFilter(data: string): InlineTextSegment {
+  const groups = Object.fromEntries(fields.value.map((field) => [field, groupItems(field)]))
+  return resolveActionCardConditionFilter(data, groups, props.filters)
+}
+
 function addFilter(): void {
   if (props.card.filters.length >= maxOrderCardFilters) {
     emit('error', `An Order Card can contain at most ${maxOrderCardFilters} filters.`)
@@ -92,6 +102,7 @@ function addFilter(): void {
       name: `Filter ${props.card.filters.length + 1}`,
       condition: null,
       rangeBracket: 'short',
+      targetFilterIds: [],
       movementFilterIds: [],
     }],
   })
@@ -111,9 +122,20 @@ function updateGroups(groups: Record<string, string[]>): void {
   update({
     filters: props.card.filters.map((filter) => ({
       ...filter,
+      targetFilterIds: [...(groups[targetField(filter.id)] ?? filter.targetFilterIds ?? [])],
       movementFilterIds: [...(groups[fieldFor(filter.id)] ?? filter.movementFilterIds)],
     })),
   })
+}
+
+function groupItems(field: string): string[] {
+  const filter = props.card.filters.find((item) => fieldFor(item.id) === field || targetField(item.id) === field)
+  if (!filter) return []
+  return field.startsWith('target:') ? filter.targetFilterIds ?? [] : filter.movementFilterIds
+}
+
+function groupLimit(field: string): number {
+  return field.startsWith('target:') ? maxMovementTargetFilters : maxActionCardMovementFilters
 }
 
 function dropFilter(field: string, index: number, data: string): void {
@@ -122,7 +144,7 @@ function dropFilter(field: string, index: number, data: string): void {
     emit('error', 'The dragged filter could not be recognized.')
     return
   }
-  const target = props.card.filters.find((filter) => fieldFor(filter.id) === field)
+  const target = props.card.filters.find((filter) => fieldFor(filter.id) === field || targetField(filter.id) === field)
   if (!target) return
   if (drag.kind === 'library') {
     const filter = props.filters.find((item) => item.id === drag.filterId)
@@ -131,8 +153,10 @@ function dropFilter(field: string, index: number, data: string): void {
       return
     }
     try {
-      updateFilter(props.card.filters.indexOf(target), {
-        movementFilterIds: insertRuleFilter(target.movementFilterIds, index, filter.id, maxOrderCardMovementFilters),
+      const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
+      updateGroups({
+        ...groups,
+        [field]: insertRuleFilter(groups[field] ?? [], index, filter.id, groupLimit(field)),
       })
       emit('error', '')
     } catch (error) {
@@ -140,14 +164,14 @@ function dropFilter(field: string, index: number, data: string): void {
     }
     return
   }
-  const source = props.card.filters.find((filter) => fieldFor(filter.id) === drag.field)
-  if (!source || source.movementFilterIds[drag.index] !== drag.value) {
+  const sourceItems = groupItems(drag.field)
+  if (sourceItems[drag.index] !== drag.value) {
     emit('error', 'The dragged filter changed. Try again.')
     return
   }
   try {
-    const groups = Object.fromEntries(props.card.filters.map((filter) => [fieldFor(filter.id), filter.movementFilterIds]))
-    updateGroups(moveRuleFilter(groups, drag.field, drag.index, field, index, maxOrderCardMovementFilters))
+    const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
+    updateGroups(moveRuleFilter(groups, drag.field, drag.index, field, index, groupLimit(field)))
     emit('error', '')
   } catch (error) {
     emit('error', error instanceof Error ? error.message : 'Unable to move the movement filter.')
@@ -155,42 +179,60 @@ function dropFilter(field: string, index: number, data: string): void {
 }
 
 function removeMovementFilter(field: string, index: number): void {
-  const filter = props.card.filters.find((item) => fieldFor(item.id) === field)
-  if (!filter || index < 0 || index >= filter.movementFilterIds.length) return
-  updateFilter(props.card.filters.indexOf(filter), {
-    movementFilterIds: filter.movementFilterIds.filter((_, itemIndex) => itemIndex !== index),
-  })
+  const items = groupItems(field)
+  if (index < 0 || index >= items.length) return
+  const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
+  updateGroups({ ...groups, [field]: items.filter((_, itemIndex) => itemIndex !== index) })
 }
 
 function moveMovementFilter(field: string, sourceIndex: number, targetIndex: number): void {
-  const groups = Object.fromEntries(props.card.filters.map((filter) => [fieldFor(filter.id), filter.movementFilterIds]))
+  const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
   try {
-    updateGroups(moveRuleFilter(groups, field, sourceIndex, field, targetIndex, maxOrderCardMovementFilters))
+    updateGroups(moveRuleFilter(groups, field, sourceIndex, field, targetIndex, groupLimit(field)))
   } catch (error) {
     emit('error', error instanceof Error ? error.message : 'Unable to move the movement filter.')
   }
 }
 
 function addSelectedFilter(field: string): void {
-  if (props.selectedFilter?.type !== 'movement') {
-    emit('error', 'Select a movement filter to add it here.')
+  if (!props.selectedFilter || props.selectedFilter.type !== 'movement') {
+    emit('error', 'Select an available movement filter first.')
     return
   }
-  const target = props.card.filters.find((filter) => fieldFor(filter.id) === field)
-  if (!target) return
   try {
-    updateFilter(props.card.filters.indexOf(target), {
-      movementFilterIds: insertRuleFilter(
-        target.movementFilterIds,
-        target.movementFilterIds.length,
+    const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
+    updateGroups({
+      ...groups,
+      [field]: insertRuleFilter(
+        groups[field] ?? [],
+        (groups[field] ?? []).length,
         props.selectedFilter.id,
-        maxOrderCardMovementFilters,
+        groupLimit(field),
       ),
     })
     emit('error', '')
   } catch (error) {
     emit('error', error instanceof Error ? error.message : 'Unable to add the movement filter.')
   }
+}
+
+function dropFilterOnPalette(data: string): void {
+  const drag = parseFilterDrag(data, fields.value)
+  if (!drag || drag.kind === 'library') return
+  const items = groupItems(drag.field)
+  if (items[drag.index] !== drag.value) {
+    emit('error', 'The dragged filter changed. Try again.')
+    return
+  }
+  removeMovementFilter(drag.field, drag.index)
+}
+
+function moveFilter(index: number, direction: -1 | 1): void {
+  const filters = [...props.card.filters]
+  const targetIndex = index + direction
+  if (targetIndex < 0 || targetIndex >= filters.length) return
+  ;[filters[index], filters[targetIndex]] = [filters[targetIndex]!, filters[index]!]
+  update({ filters })
 }
 </script>
 
@@ -207,11 +249,11 @@ function addSelectedFilter(field: string): void {
       :save-custom="saveCustom"
       description="Drag movement filters into an Order Card filter or movement and combat filters into flavor text."
       @select="emit('selectFilter', $event)"
-      @drop="emit('error', '')"
+      @drop="dropFilterOnPalette"
     />
     <article
       aria-label="Order Card front"
-      class="order-card-face mx-auto flex aspect-[5/7] w-full max-w-[25rem] flex-col overflow-hidden rounded-2xl border border-sky-800/30 bg-[#e8f4f4] p-3 text-slate-900 shadow-lg sm:p-4"
+      class="order-card-face mx-auto flex aspect-[7/5] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-sky-800/30 bg-[#e8f4f4] p-3 text-slate-900 shadow-lg sm:p-4"
     >
       <header class="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-sky-900/20 pb-2">
         <div class="min-w-0 flex-1">
@@ -257,7 +299,7 @@ function addSelectedFilter(field: string): void {
         </label>
       </header>
       <div class="grid min-h-0 flex-1 grid-cols-[2fr_1fr] gap-2">
-        <section aria-label="Order Card flavor text" class="flex min-h-0 flex-col rounded-lg border border-sky-900/20 bg-white/70 p-2">
+        <section aria-label="Order Card flavor text" class="flex min-h-0 min-w-0 flex-col rounded-lg border border-sky-900/20 bg-white/70 p-2">
           <h3 class="m-0 mb-1 text-xs font-extrabold uppercase tracking-wide text-sky-950">Order</h3>
           <InlineFilterText
             label="Order Card flavor text"
@@ -272,9 +314,14 @@ function addSelectedFilter(field: string): void {
             @error="emit('error', $event)"
           />
         </section>
-        <section aria-label="Order Card filters" class="flex min-h-0 flex-col gap-1 overflow-y-auto rounded-lg border border-sky-900/20 bg-sky-900/5 p-1.5">
+        <section aria-label="Order Card filters" class="flex min-h-0 min-w-0 flex-col gap-1 overflow-y-auto rounded-lg border border-sky-900/20 bg-sky-900/5 p-1.5">
           <h3 class="m-0 text-center text-[0.65rem] font-extrabold uppercase tracking-wide text-sky-950">Filters</h3>
-          <fieldset v-for="(filter, index) in card.filters" :key="filter.id" class="min-w-0 rounded border border-sky-900/20 bg-white/75 p-1.5">
+          <fieldset v-for="(filter, index) in card.filters" :key="filter.id" class="relative min-w-0 rounded border border-sky-900/20 bg-white/75 p-1.5">
+            <div v-if="!printSide" data-filter-controls class="absolute -top-5 right-0 z-10 flex rounded bg-sky-950 text-xs text-white">
+              <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || index === 0" :aria-label="`Move ${filter.name || `Filter ${index + 1}`} filter left`" title="Move left" @click="moveFilter(index, -1)">←</button>
+              <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || index === card.filters.length - 1" :aria-label="`Move ${filter.name || `Filter ${index + 1}`} filter right`" title="Move right" @click="moveFilter(index, 1)">→</button>
+              <button type="button" class="min-h-5 min-w-6 rounded px-1 hover:bg-white/20 disabled:opacity-40" :disabled="busy || card.filters.length <= 1" :aria-label="`Remove ${filter.name || `Filter ${index + 1}`} filter`" title="Remove filter" @click="removeFilter(index)">×</button>
+            </div>
             <legend class="max-w-full px-1">
               <input
                 :value="filter.name"
@@ -292,7 +339,8 @@ function addSelectedFilter(field: string): void {
               :text="filter.condition ?? ''"
               :segments="filter.conditionInlineText"
               :disabled="busy || !!printSide"
-              :resolve-filter="resolveInlineFilter"
+              :resolve-filter="resolveConditionFilter"
+              multiline
               class="mb-1 min-h-6 rounded border border-sky-900/10 bg-white px-1 py-0.5 text-[0.6rem]"
               @update="(text, segments) => updateFilter(index, { condition: text || null, conditionInlineText: segments })"
               @error="emit('error', $event)"
@@ -310,12 +358,27 @@ function addSelectedFilter(field: string): void {
               </select>
             </label>
             <CommanderFilterZone
-              :label="`${filter.name || `Filter ${index + 1}`} movement`"
+              :label="`${filter.name || `Filter ${index + 1}`} target`"
+              :field="targetField(filter.id)"
+              :items="filter.targetFilterIds ?? []"
+              :filters="filters"
+              :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
+              :max-items="maxMovementTargetFilters"
+              hide-heading
+              appearance="light"
+              help-text="Drop up to two target filters here"
+              @drop="dropFilter"
+              @remove="removeMovementFilter"
+              @move="moveMovementFilter"
+              @add-selected="addSelectedFilter"
+            />
+            <CommanderFilterZone
+              :label="filter.name || `Filter ${index + 1}`"
               :field="fieldFor(filter.id)"
               :items="filter.movementFilterIds"
               :filters="filters"
               :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
-              :max-items="maxOrderCardMovementFilters"
+              :max-items="maxActionCardMovementFilters"
               hide-heading
               appearance="light"
               help-text="Drop movement filters here"
@@ -324,14 +387,6 @@ function addSelectedFilter(field: string): void {
               @move="moveMovementFilter"
               @add-selected="addSelectedFilter"
             />
-            <button
-              v-if="!printSide && card.filters.length > 1"
-              type="button"
-              :disabled="busy"
-              :aria-label="`Remove Order Card filter ${index + 1}`"
-              class="mt-1 text-[0.6rem] font-bold text-red-800 underline disabled:opacity-50"
-              @click="removeFilter(index)"
-            >Remove filter</button>
           </fieldset>
           <button
             v-if="!printSide"
@@ -348,6 +403,6 @@ function addSelectedFilter(field: string): void {
   <article
     v-else
     aria-label="Order Card back"
-    class="flex aspect-[5/7] w-full max-w-[25rem] items-center justify-center rounded-2xl border border-sky-800/30 bg-[#e8f4f4] text-4xl font-black uppercase tracking-widest text-sky-950"
+    class="flex aspect-[7/5] w-full max-w-4xl items-center justify-center rounded-2xl border border-sky-800/30 bg-[#e8f4f4] text-4xl font-black uppercase tracking-widest text-sky-950"
   >Action Card</article>
 </template>

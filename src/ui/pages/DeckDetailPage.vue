@@ -126,6 +126,7 @@ function snapshotOrderCard(card: OrderCardDto): OrderCardDto {
     flavorTextInlineText: copySegments(card.flavorTextInlineText),
     filters: card.filters.map((filter) => ({
       ...filter,
+      targetFilterIds: [...(filter.targetFilterIds ?? [])],
       movementFilterIds: [...filter.movementFilterIds],
       conditionInlineText: copySegments(filter.conditionInlineText),
     })),

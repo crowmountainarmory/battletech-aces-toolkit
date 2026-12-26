@@ -50,10 +50,10 @@ async function withTransaction<T>(
 async function validateMovementReferences(transaction: IDBTransaction, card: OrderCardDto): Promise<void> {
   const store = transaction.objectStore(objectStoreNames.ruleFilters)
   for (const filter of card.filters) {
-    for (const id of filter.movementFilterIds) {
+    for (const id of [...(filter.targetFilterIds ?? []), ...filter.movementFilterIds]) {
       const ruleFilter = await requestToPromise(store.get(id) as IDBRequest<RuleFilterDto | undefined>)
       if (!ruleFilter || ruleFilter.type !== 'movement') {
-        throw new Error('An Order Card movement filter is unavailable or has the wrong type.')
+        throw new Error('An Order Card movement filter or target is unavailable or has the wrong type.')
       }
     }
   }

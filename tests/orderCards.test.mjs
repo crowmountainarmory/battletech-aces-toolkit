@@ -40,9 +40,11 @@ test('Order Card drafts include a phase, portrait-ready content, and a named ran
     name: 'Filter 1',
     condition: null,
     rangeBracket: 'short',
+    targetFilterIds: [],
     movementFilterIds: [],
   })
   assert.deepEqual(validateOrderCard(card).filters[0].movementFilterIds, [])
+  assert.deepEqual(validateOrderCard(card).filters[0].targetFilterIds, [])
 })
 
 test('Order Card validation rejects invalid numbers, phases, excess filters, and duplicate movement references', () => {
@@ -71,10 +73,10 @@ test('the editable Order Card keeps the palette at left and presents inline flav
   assert.match(html, /aria-label="Order Card flavor text"/)
   assert.match(html, /aria-label="Order Card filter 1 range bracket"/)
   assert.match(html, /Drop movement filters here/)
-  assert.match(html, /aspect-\[5\/7\]/)
+  assert.match(html, /aspect-\[7\/5\]/)
 })
 
-test('Order Card print pages paginate three portrait cards and generate the Action Card reverse', async () => {
+test('Order Card print pages paginate eight landscape cards and generate a matching Action Card reverse sheet', async () => {
   const cards = Array.from({ length: 4 }, (_, index) => ({
     ...draft(),
     id: `order-${index}`,
@@ -82,12 +84,15 @@ test('Order Card print pages paginate three portrait cards and generate the Acti
     name: `Order ${index}`,
   }))
   const pages = buildDeckPrintPages([], [], cards)
-  assert.deepEqual(pages.map((page) => [page.kind, page.cards.length]), [['order', 3], ['order', 1]])
+  assert.deepEqual(pages.map((page) => [page.kind, page.side, page.cards.length]), [
+    ['order', 'front', 4], ['order', 'back', 4],
+  ])
 
-  const html = await renderToString(createSSRApp(DeckPrint, { pages: [pages[0]], filters: [], portraits: {} }))
-  assert.equal((html.match(/aria-label="Order Card front"/g) ?? []).length, 3)
-  assert.equal((html.match(/aria-label="Order Card back"/g) ?? []).length, 3)
-  assert.equal((html.match(/>Action Card<\/article>/g) ?? []).length, 3)
+  const html = await renderToString(createSSRApp(DeckPrint, { pages, filters: [], portraits: {} }))
+  assert.equal((html.match(/aria-label="Order Card front"/g) ?? []).length, 4)
+  assert.equal((html.match(/aria-label="Order Card back"/g) ?? []).length, 4)
+  assert.equal((html.match(/>Action Card<\/article>/g) ?? []).length, 4)
   assert.match(html, /class="deck-print-orders"/)
+  assert.match(html, /aspect-\[7\/5\]/)
   assert.doesNotMatch(html, /Available filters/)
 })

@@ -453,12 +453,17 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
     filters: [{ ...first.filters[0], movementFilterIds: [movement.id] }],
   })
   assert.equal(saved.name, 'Advance')
+  assert.deepEqual(saved.filters[0].targetFilterIds, [])
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
   await assert.rejects(orderRepository.saveOrderCard({ ...second, orderNumber: 7 }), /already used/i)
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
   }), /movement filter is unavailable or has the wrong type/i)
+  await assert.rejects(orderRepository.saveOrderCard({
+    ...saved,
+    filters: [{ ...saved.filters[0], targetFilterIds: [combat.id] }],
+  }), /movement filter or target is unavailable or has the wrong type/i)
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
 })
 

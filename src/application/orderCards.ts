@@ -2,6 +2,7 @@ import type { OrderCardDto, OrderCardFilterDto, OrderCardPhase, OrderCardRangeBr
 
 export const maxOrderCardFilters = 4
 export const maxOrderCardMovementFilters = 6
+export const maxOrderCardTargetFilters = 2
 
 const phases: OrderCardPhase[] = ['movement', 'combat', 'both']
 const rangeBrackets: OrderCardRangeBracket[] = ['short', 'medium', 'long', 'extreme']
@@ -26,6 +27,7 @@ export function createOrderCardDraft(
       name: 'Filter 1',
       condition: null,
       rangeBracket: 'short',
+      targetFilterIds: [],
       movementFilterIds: [],
     }],
     createdAt: timestamp,
@@ -41,6 +43,13 @@ function validateFilter(filter: OrderCardFilterDto): OrderCardFilterDto {
     throw new Error('Order Card filter conditions must be no longer than 300 characters.')
   }
   if (!rangeBrackets.includes(filter.rangeBracket)) throw new Error('Order Card filter range bracket is invalid.')
+  const targetFilterIds = filter.targetFilterIds ?? []
+  if (!Array.isArray(targetFilterIds) || targetFilterIds.length > maxOrderCardTargetFilters) {
+    throw new Error(`An Order Card movement filter can contain at most ${maxOrderCardTargetFilters} target filters.`)
+  }
+  if (targetFilterIds.some((id) => !id) || new Set(targetFilterIds).size !== targetFilterIds.length) {
+    throw new Error('Order Card target filters must have unique, non-empty IDs.')
+  }
   if (!Array.isArray(filter.movementFilterIds) || filter.movementFilterIds.length > maxOrderCardMovementFilters) {
     throw new Error(`An Order Card filter can contain at most ${maxOrderCardMovementFilters} movement filters.`)
   }
@@ -50,6 +59,7 @@ function validateFilter(filter: OrderCardFilterDto): OrderCardFilterDto {
   return {
     ...filter,
     conditionInlineText: filter.conditionInlineText?.map((segment) => ({ ...segment })),
+    targetFilterIds: [...targetFilterIds],
     movementFilterIds: [...filter.movementFilterIds],
   }
 }
