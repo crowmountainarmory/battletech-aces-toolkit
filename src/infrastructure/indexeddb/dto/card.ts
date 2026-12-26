@@ -5,6 +5,8 @@ export type CardType = 'movement' | 'combat' | 'commander'
 export type MovementProfile = string
 export type RuleFilterType = 'movement' | 'combat'
 export type CombatRuleFilterGroup = 'target'
+export type OrderCardPhase = 'movement' | 'combat' | 'both'
+export type OrderCardRangeBracket = 'short' | 'medium' | 'long' | 'extreme'
 export type CommanderModeRuleFilterGroup =
   | 'red-target'
   | 'yellow-target'
@@ -57,6 +59,28 @@ export interface CommanderCardDto extends BaseCardDto {
   name: string
   faction: string
   portrait?: CommanderPortrait
+}
+
+export interface OrderCardFilterDto {
+  id: Uuid
+  name: string
+  condition: string | null
+  conditionInlineText?: InlineTextSegment[]
+  rangeBracket: OrderCardRangeBracket
+  movementFilterIds: Uuid[]
+}
+
+export interface OrderCardDto {
+  id: Uuid
+  deckId: Uuid
+  orderNumber: number
+  name: string
+  phase: OrderCardPhase
+  flavorText: string
+  flavorTextInlineText?: InlineTextSegment[]
+  filters: OrderCardFilterDto[]
+  createdAt: string
+  updatedAt: string
 }
 
 export interface PortraitCrop {
