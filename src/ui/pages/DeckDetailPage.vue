@@ -14,7 +14,7 @@ import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
 import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
-import { openDeck } from '../../infrastructure/indexeddb/repositories/deckRepository'
+import { openDeck, updateDeckName } from '../../infrastructure/indexeddb/repositories/deckRepository'
 import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
 import { listAllRuleFilters, saveCustomFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
@@ -30,6 +30,7 @@ import DeckWorkspaceMode from '../organisms/DeckWorkspaceMode.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
+const deckName = ref('')
 const commander = ref<CommanderCardDto | null>(null)
 const mode = ref<CommanderModeDto | null>(null)
 const savedCommanders = ref<DeckCommander[]>([])
@@ -46,10 +47,12 @@ const filters = ref<RuleFilterDto[]>([])
 const selectedFilterId = ref<string | null>(null)
 const isLoading = ref(true)
 const loadError = ref('')
+const deckNameSaveError = ref('')
 const saveError = ref('')
 const actionCardSaveError = ref('')
 const actionError = ref('')
 let saveRevision = 0
+let deckNameRevision = 0
 let loadRevision = 0
 const pendingPortraits = new Map<string, UploadedPortrait>()
 const portraitSrc = ref('')
@@ -78,6 +81,20 @@ const actionCardSaves = createDebouncedSave(
     actionCardSaveError.value = error instanceof Error ? error.message : 'Unable to save the Action Card.'
   },
 )
+const deckNameSaves = createDebouncedSave(
+  async ({ id, name, revision }: { id: string; name: string; revision: number }) => {
+    await updateDeckName(id, name)
+    if (revision === deckNameRevision) deckNameSaveError.value = ''
+  },
+  (error) => {
+    deckNameSaveError.value = error instanceof Error ? error.message : 'Unable to save the deck name.'
+  },
+)
+
+function saveDeckName(): void {
+  if (!deck.value) return
+  deckNameSaves.schedule({ id: deck.value.id, name: deckName.value, revision: ++deckNameRevision })
+}
 
 const deckId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const selectedFilter = computed(() =>
@@ -163,7 +180,7 @@ async function loadDeck(id: string): Promise<void> {
   selectedFilterId.value = null
   portraitDialog.value = false
   try {
-    await Promise.all([saves.flush(), actionCardSaves.flush()])
+    await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush()])
     const loadedDeck = id ? await openDeck(id) : null
     if (!loadedDeck) throw new Error('Deck not found.')
     const [card, availableFilters, cards, loadedActionCards, workspaceActionCard] = await Promise.all([
@@ -175,6 +192,7 @@ async function loadDeck(id: string): Promise<void> {
     ])
     if (revision !== loadRevision) return
     deck.value = loadedDeck
+    deckName.value = loadedDeck.name
     commander.value = card.commander
     mode.value = card.mode
     savedCommanders.value = cards
@@ -548,12 +566,12 @@ watch(deckId, (id) => { void loadDeck(id) }, { immediate: true })
 
 async function allowNavigation(): Promise<boolean> {
   if (cardActionPending.value || actionCardPending.value || printPending.value) return false
-  await Promise.all([saves.flush(), actionCardSaves.flush()])
-  return !saveError.value && !actionCardSaveError.value
+  await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush()])
+  return !saveError.value && !actionCardSaveError.value && !deckNameSaveError.value
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (cardActionPending.value || actionCardPending.value || saves.hasPending() || actionCardSaves.hasPending() || saveError.value || actionCardSaveError.value) event.preventDefault()
+  if (cardActionPending.value || actionCardPending.value || saves.hasPending() || actionCardSaves.hasPending() || deckNameSaves.hasPending() || saveError.value || actionCardSaveError.value || deckNameSaveError.value) event.preventDefault()
 }
 
 onBeforeRouteLeave(allowNavigation)
@@ -571,7 +589,10 @@ onBeforeUnmount(() => {
       <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p class="m-0 text-xs font-bold uppercase tracking-wider text-violet-300">Deck workspace</p>
-          <h1 class="my-1 text-3xl font-black text-violet-50">{{ deck?.name ?? 'Deck' }}</h1>
+          <h1 class="my-1 text-3xl font-black text-violet-50">
+            <input v-if="deck && !isLoading" v-model="deckName" aria-label="Deck name" class="w-full rounded border border-transparent bg-transparent font-inherit hover:border-violet-300/30 focus:border-violet-300/60 focus:outline-none" type="text" autocomplete="off" @input="saveDeckName" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" />
+            <template v-else>Deck</template>
+          </h1>
         </div>
         <RouterLink class="rounded-xl border border-violet-300/40 px-4 py-2 text-sm text-violet-50 no-underline hover:bg-violet-500/10" to="/">Back to Landing</RouterLink>
       </header>
@@ -579,7 +600,11 @@ onBeforeUnmount(() => {
       <p v-if="isLoading" class="text-slate-300">Loading deck...</p>
       <p v-else-if="loadError" role="alert" class="text-red-300">{{ loadError }}</p>
       <template v-else-if="commander && mode">
-        <div v-if="saveError || actionCardSaveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
+        <div v-if="deckNameSaveError || saveError || actionCardSaveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
+          <div v-if="deckNameSaveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
+            Could not save the deck name: {{ deckNameSaveError }}
+            <button type="button" class="ml-2 underline" @click="saveDeckName">Retry saving</button>
+          </div>
           <div v-if="saveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
             Could not save changes: {{ saveError }}
             <button type="button" class="ml-2 underline" @click="saveChanges">Retry saving</button>

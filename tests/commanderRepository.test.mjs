@@ -291,6 +291,8 @@ test('renames a deck without losing its workspace and rejects invalid names', as
 
   await assert.rejects(deckRepository.updateDeckName(deck.id, '  '), /name is required/i)
   await assert.rejects(deckRepository.updateDeckName('missing', 'Name'), /not found/i)
+  fakeDb.databases.get('battletech-aces-toolkit').failNextWriteTo = 'decks'
+  await assert.rejects(deckRepository.updateDeckName(deck.id, 'Failed'), /injected failure/i)
   assert.equal((await deckRepository.openDeck(deck.id)).name, 'New Name')
 })
 
