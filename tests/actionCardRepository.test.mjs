@@ -459,7 +459,7 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
-  }), /movement filter is unavailable or has the wrong type/i)
+  }), /movement filter or target is unavailable or has the wrong type/i)
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], targetFilterIds: [combat.id] }],

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { effectiveInlineText, snapshotInlineSegments } from '../../application/inlineText'
 import { insertRuleFilter, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
 import { maxMovementTargetFilters, resolveActionCardConditionFilter } from '../../application/actionCards'
-import { maxActionCardMovementFilters, maxOrderCardFilters } from '../../application/orderCards'
+import { maxOrderCardFilters, maxOrderCardMovementFilters } from '../../application/orderCards'
 import type { OrderCardDto, OrderCardFilterDto, OrderCardRangeBracket, RuleFilterDto, RuleFilterType, CustomMovementFilterPart, InlineTextSegment } from '../../infrastructure/indexeddb/dto/card'
 import type { FilterDrag } from '../../application/commanderFilters'
 import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
@@ -135,7 +135,7 @@ function groupItems(field: string): string[] {
 }
 
 function groupLimit(field: string): number {
-  return field.startsWith('target:') ? maxMovementTargetFilters : maxActionCardMovementFilters
+  return field.startsWith('target:') ? maxMovementTargetFilters : maxOrderCardMovementFilters
 }
 
 function dropFilter(field: string, index: number, data: string): void {
@@ -378,7 +378,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :items="filter.movementFilterIds"
               :filters="filters"
               :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
-              :max-items="maxActionCardMovementFilters"
+              :max-items="maxOrderCardMovementFilters"
               hide-heading
               appearance="light"
               help-text="Drop movement filters here"
