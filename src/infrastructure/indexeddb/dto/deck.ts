@@ -8,6 +8,7 @@ export interface DeckDto {
   workspaceCommanderCardId?: Uuid
   workspaceActionCardId?: Uuid
   workspaceOrderCardId?: Uuid
+  orderCardIds?: Uuid[]
   createdAt: string
   updatedAt: string
   lastUsedAt: string

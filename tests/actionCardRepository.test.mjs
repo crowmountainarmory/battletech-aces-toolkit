@@ -459,12 +459,85 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
-  }), /movement filter or target is unavailable or has the wrong type/i)
-  await assert.rejects(orderRepository.saveOrderCard({
+  }), /movement filter is unavailable or has the wrong type/i)
+  const withCombatTarget = await orderRepository.saveOrderCard({
     ...saved,
-    filters: [{ ...saved.filters[0], targetFilterIds: [combat.id] }],
-  }), /movement filter or target is unavailable or has the wrong type/i)
+    filters: [{ ...saved.filters[0], targetFilterIds: [movement.id, combat.id] }],
+  })
+  assert.deepEqual(withCombatTarget.filters[0].targetFilterIds, [movement.id, combat.id])
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).find((card) => card.id === first.id).filters[0].targetFilterIds, [movement.id, combat.id])
+  await assert.rejects(orderRepository.saveOrderCard({
+    ...saved, filters: [{ ...saved.filters[0], targetFilterIds: ['missing-filter'] }],
+  }), /target filter.*unavailable/i)
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
+})
+
+test('Action Cards reorder within a role and removal preserves or replaces the workspace', async () => {
+  const deckId = 'action-tray-deck'
+  fakeIndexedDB.database.stores.get('decks').records.set(deckId, { id: deckId })
+  const first = await repository.createActionCard(deckId, 'Brawler')
+  await repository.addWorkspaceActionCardToDeck(deckId, first.actionCard.id)
+  const otherRole = await repository.createActionCard(deckId, 'Striker')
+  await repository.addWorkspaceActionCardToDeck(deckId, otherRole.actionCard.id)
+  const second = await repository.createActionCard(deckId, ' brawler ')
+  await repository.addWorkspaceActionCardToDeck(deckId, second.actionCard.id)
+
+  await repository.moveDeckActionCard(deckId, second.actionCard.id, -1)
+  assert.deepEqual((await repository.listActionCards(deckId)).map((card) => card.actionCard.id),
+    [second.actionCard.id, otherRole.actionCard.id, first.actionCard.id])
+  await assert.rejects(repository.moveDeckActionCard(deckId, second.actionCard.id, -1), /position changed/i)
+
+  const draft = await repository.createActionCard(deckId, 'Draft')
+  await repository.removeDeckActionCard(deckId, first.actionCard.id)
+  assert.equal((await repository.getWorkspaceActionCard(deckId)).actionCard.id, draft.actionCard.id)
+  await repository.addWorkspaceActionCardToDeck(deckId, draft.actionCard.id)
+  await repository.removeDeckActionCard(deckId, draft.actionCard.id)
+  assert.equal((await repository.getWorkspaceActionCard(deckId)).actionCard.id, otherRole.actionCard.id)
+  await repository.removeDeckActionCard(deckId, second.actionCard.id)
+  await repository.removeDeckActionCard(deckId, otherRole.actionCard.id)
+  assert.equal(await repository.getWorkspaceActionCard(deckId), null)
+  await assert.rejects(repository.removeDeckActionCard(deckId, otherRole.actionCard.id), /no longer in this deck/i)
+})
+
+test('Order Card tray ordering persists independently of numbers and removal updates the workspace', async () => {
+  const deckId = 'order-tray-deck'
+  fakeIndexedDB.database.stores.get('decks').records.set(deckId, { id: deckId })
+  const first = await orderRepository.createOrderCard(deckId)
+  const second = await orderRepository.createOrderCard(deckId)
+  const third = await orderRepository.createOrderCard(deckId)
+  await orderRepository.moveDeckOrderCard(deckId, third.id, -1)
+  assert.deepEqual((await orderRepository.listOrderCards(deckId)).map((card) => card.id), [first.id, third.id, second.id])
+  await orderRepository.saveOrderCard({ ...first, orderNumber: 8 })
+  assert.deepEqual((await orderRepository.listOrderCards(deckId)).map((card) => card.orderNumber), [8, 3, 2])
+  const fourth = await orderRepository.createOrderCard(deckId)
+  await orderRepository.saveOrderCard({ ...fourth, orderNumber: 0 })
+  assert.deepEqual((await orderRepository.listOrderCards(deckId)).map((card) => card.orderNumber), [8, 3, 2, 0])
+  await orderRepository.selectWorkspaceOrderCard(deckId, third.id)
+  await orderRepository.removeDeckOrderCard(deckId, third.id)
+  assert.equal((await orderRepository.getWorkspaceOrderCard(deckId)).id, second.id)
+  await orderRepository.removeDeckOrderCard(deckId, first.id)
+  await orderRepository.removeDeckOrderCard(deckId, second.id)
+  await orderRepository.removeDeckOrderCard(deckId, fourth.id)
+  assert.equal(await orderRepository.getWorkspaceOrderCard(deckId), null)
+  await assert.rejects(orderRepository.removeDeckOrderCard(deckId, second.id), /no longer in this deck/i)
+})
+
+test('failed tray mutations leave membership and order unchanged', async () => {
+  const deckId = 'tray-rollback-deck'
+  fakeIndexedDB.database.stores.get('decks').records.set(deckId, { id: deckId })
+  const first = await repository.createActionCard(deckId, 'Brawler')
+  await repository.addWorkspaceActionCardToDeck(deckId, first.actionCard.id)
+  const second = await repository.createActionCard(deckId, 'Brawler')
+  await repository.addWorkspaceActionCardToDeck(deckId, second.actionCard.id)
+  fakeIndexedDB.database.failNextWriteTo = 'decks'
+  await assert.rejects(repository.moveDeckActionCard(deckId, second.actionCard.id, -1), /Injected failure/)
+  assert.deepEqual((await repository.listActionCards(deckId)).map((card) => card.actionCard.id), [first.actionCard.id, second.actionCard.id])
+
+  const order = await orderRepository.createOrderCard(deckId)
+  fakeIndexedDB.database.failNextWriteTo = 'decks'
+  await assert.rejects(orderRepository.removeDeckOrderCard(deckId, order.id), /Injected failure/)
+  assert.equal((await orderRepository.listOrderCards(deckId))[0].id, order.id)
+  assert.equal((await orderRepository.getWorkspaceOrderCard(deckId)).id, order.id)
 })
 
 test('movement target filters reject new combat filters without changing saved data', async () => {

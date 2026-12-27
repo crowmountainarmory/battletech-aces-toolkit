@@ -15,9 +15,9 @@ import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portra
 import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck, updateDeckName } from '../../infrastructure/indexeddb/repositories/deckRepository'
-import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
+import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, moveDeckActionCard, removeDeckActionCard, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
 import { listAllRuleFilters, saveCustomFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
-import { createOrderCard, getWorkspaceOrderCard, listOrderCards, saveOrderCard, selectWorkspaceOrderCard } from '../../infrastructure/indexeddb/repositories/orderCardRepository'
+import { createOrderCard, getWorkspaceOrderCard, listOrderCards, moveDeckOrderCard, removeDeckOrderCard, saveOrderCard, selectWorkspaceOrderCard } from '../../infrastructure/indexeddb/repositories/orderCardRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
 import CommanderDeckTray from '../organisms/CommanderDeckTray.vue'
@@ -29,6 +29,7 @@ import PortraitDialog from '../organisms/PortraitDialog.vue'
 import { overflowingPrintArea } from '../printOverflow'
 import DeckWorkspaceMode from '../organisms/DeckWorkspaceMode.vue'
 import OrderCardTemplate from '../organisms/OrderCardTemplate.vue'
+import OrderCardDeckTray from '../organisms/OrderCardDeckTray.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
@@ -85,7 +86,7 @@ const orderCardSaves = createDebouncedSave(
     const index = savedOrderCards.value.findIndex((item) => item.id === saved.id)
     if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(saved))
     else savedOrderCards.value.push(snapshotOrderCard(saved))
-    savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
+    if (!deck.value?.orderCardIds) savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
     orderCardSaveError.value = ''
   },
   (error) => {
@@ -155,7 +156,7 @@ function updateOrderCard(card: OrderCardDto): void {
   orderCard.value = snapshot
   const index = savedOrderCards.value.findIndex((item) => item.id === card.id)
   if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(snapshot))
-  savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
+  if (!deck.value?.orderCardIds) savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
   orderCardSaves.schedule(snapshot)
 }
 
@@ -167,6 +168,7 @@ async function createDeckOrderCard(): Promise<void> {
     if (orderCardSaveError.value) return
     orderCard.value = await createOrderCard(deckId.value)
     savedOrderCards.value = await listOrderCards(deckId.value)
+    if (deck.value?.orderCardIds) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((card) => card.id) }
     selectedFilterId.value = null
     orderCardSaveError.value = ''
     actionError.value = ''
@@ -188,6 +190,49 @@ async function switchOrderCard(id: string): Promise<void> {
     actionError.value = ''
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'Unable to switch Order Cards.'
+  } finally {
+    orderCardPending.value = false
+  }
+}
+
+async function moveOrderCard(id: string, direction: -1 | 1): Promise<void> {
+  if (orderCardPending.value) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    savedOrderCards.value = await moveDeckOrderCard(deckId.value, id, direction)
+    if (deck.value) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((card) => card.id) }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to reorder the Order Cards.'
+  } finally {
+    orderCardPending.value = false
+  }
+}
+
+async function removeOrderCard(id: string): Promise<void> {
+  if (orderCardPending.value) return
+  const card = savedOrderCards.value.find((item) => item.id === id)
+  if (!card) {
+    actionError.value = 'That Order Card is no longer in this deck.'
+    return
+  }
+  if (!window.confirm(`Remove ${card.name || 'this unnamed Order Card'} from this deck? This cannot be undone.`)) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    await removeDeckOrderCard(deckId.value, id)
+    savedOrderCards.value = await listOrderCards(deckId.value)
+    if (deck.value?.orderCardIds) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((item) => item.id) }
+    if (orderCard.value?.id === id) {
+      orderCard.value = await getWorkspaceOrderCard(deckId.value)
+      selectedFilterId.value = null
+    }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to remove the Order Card from the deck.'
   } finally {
     orderCardPending.value = false
   }
@@ -378,6 +423,49 @@ async function switchActionCard(id: string): Promise<void> {
     actionError.value = ''
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'Unable to switch Action Cards.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function moveActionCard(id: string, direction: -1 | 1): Promise<void> {
+  if (actionCardPending.value) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    await moveDeckActionCard(deckId.value, id, direction)
+    savedActionCards.value = await listActionCards(deckId.value)
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to reorder the Action Cards.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function removeActionCard(id: string): Promise<void> {
+  if (actionCardPending.value) return
+  const card = savedActionCards.value.find((item) => item.actionCard.id === id)
+  if (!card) {
+    actionError.value = 'That Action Card is no longer in this deck.'
+    return
+  }
+  const label = `${card.actionCard.role || 'this unnamed role'} Movement ${String(card.movementCard.defaultOrderNumber).padStart(3, '0')}`
+  if (!window.confirm(`Remove ${label} from this deck? This cannot be undone.`)) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    await removeDeckActionCard(deckId.value, id)
+    savedActionCards.value = await listActionCards(deckId.value)
+    if (actionCard.value?.actionCard.id === id) {
+      actionCard.value = await getWorkspaceActionCard(deckId.value)
+      selectedFilterId.value = null
+    }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to remove the Action Card from the deck.'
   } finally {
     actionCardPending.value = false
   }
@@ -711,25 +799,8 @@ onBeforeUnmount(() => {
         </div>
 
         <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @print-deck="printDeck" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
-        <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @print-deck="printDeck" />
-        <section aria-label="Order Card deck tray" class="mb-5 overflow-hidden rounded-xl border border-sky-300/30 bg-slate-950/60">
-          <div class="flex items-center justify-between gap-4 px-4 py-3 text-sky-50">
-            <span class="font-bold">Order Cards <span class="ml-1 rounded-full bg-sky-700/60 px-2 py-0.5 text-sm">{{ savedOrderCards.length }}</span></span>
-            <button type="button" class="rounded-lg border border-sky-300/40 px-3 py-1.5 text-sm hover:bg-sky-500/20 disabled:opacity-50" :disabled="!canPrint || orderCardPending || printPending" @click="printDeck">Print deck / Save PDF</button>
-          </div>
-          <div class="flex flex-wrap gap-2 border-t border-sky-300/20 p-3">
-            <button
-              v-for="card in savedOrderCards"
-              :key="card.id"
-              type="button"
-              :disabled="orderCardPending || printPending"
-              :aria-pressed="card.id === orderCard?.id"
-              class="rounded-lg border border-sky-300/40 bg-[#e8f4f4] px-3 py-2 text-left text-slate-900 hover:bg-white disabled:opacity-50"
-              @click="switchOrderCard(card.id)"
-            ><span class="mr-2 font-black">{{ String(card.orderNumber).padStart(3, '0') }}</span>{{ card.name || 'Unnamed Order' }}</button>
-            <p v-if="!savedOrderCards.length" class="m-0 text-sm text-slate-300">No Order Cards in this deck yet.</p>
-          </div>
-        </section>
+        <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @move="moveActionCard" @remove="removeActionCard" @print-deck="printDeck" />
+        <OrderCardDeckTray :cards="savedOrderCards" :current-id="orderCard?.id ?? ''" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" @select="switchOrderCard" @move="moveOrderCard" @remove="removeOrderCard" @print-deck="printDeck" />
         <p v-if="cardActionPending" class="text-sm text-slate-300">Updating workspace...</p>
         <DeckWorkspaceMode v-else>
           <template #commander>

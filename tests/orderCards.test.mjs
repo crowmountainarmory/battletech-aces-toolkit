@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { createSSRApp } from 'vue'
+import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { createServer } from 'vite'
 
@@ -69,20 +69,98 @@ test('Order Card validation rejects invalid numbers, phases, excess filters, and
   }), /at most 2 target filters/i)
 })
 
-test('the editable Order Card keeps the palette at left and presents inline flavor text beside filters', async () => {
+test('the editable Order Card matches Action Card sizing and fills the filter column', async () => {
   const html = await renderToString(createSSRApp(OrderCardTemplate, {
     card: draft(),
     filters: [],
     selectedFilter: null,
   }))
-  assert.match(html, /xl:grid-cols-\[minmax\(12rem,0\.8fr\)_minmax\(0,1\.3fr\)\]/)
+  assert.match(html, /lg:grid-cols-\[minmax\(12rem,0\.75fr\)_minmax\(0,1\.75fr\)\]/)
   assert.match(html, /Movement filters/)
   assert.match(html, /Combat filters/)
   assert.match(html, /aria-label="Order Card flavor text"/)
-  assert.match(html, /aria-label="Order Card filter 1 range bracket"/)
   assert.match(html, /Drop movement filters here/)
-  assert.match(html, /aspect-\[7\/5\]/)
-  assert.match(html, /group-hover:opacity-100/)
+  assert.match(html, /aria-label="Order Card front" class="[^"]*max-w-2xl/)
+  assert.match(html, /aria-label="Order Card name"[^>]*class="[^"]*text-4xl!/)
+  assert.match(html, /aria-label="Order number"[^>]*class="[^"]*w-30[^"]*text-5xl!/)
+  assert.match(html, /class="grid min-h-0 flex-1 auto-rows-fr grid-cols-\[2fr_1fr\] gap-2"/)
+  assert.match(html, /aria-label="Order Card flavor text" class="[^"]*row-span-full/)
+  assert.match(html, /<fieldset[^>]*class="[^"]*min-h-0[^"]*overflow-y-auto/)
+  assert.doesNotMatch(html, /aria-label="Order Card filters"|>Filters<\/h3>|Add Order Card filter/)
+  assert.doesNotMatch(html, /aria-label="(?:Move|Remove) Filter 1 filter/)
+})
+
+test('existing Order Cards with multiple filters remain editable and printable', async () => {
+  const card = draft()
+  card.filters.push({ ...card.filters[0], id: 'legacy-filter', name: 'Legacy Filter' })
+  for (const printSide of [undefined, 'front']) {
+    const html = await renderToString(createSSRApp(OrderCardTemplate, {
+      card, filters: [], selectedFilter: null, printSide,
+    }))
+    assert.match(html, /aria-label="Order Card filter 1 name"/)
+    assert.match(html, /aria-label="Order Card filter 2 name"/)
+    assert.doesNotMatch(html, /Add Order Card filter/)
+    if (!printSide) assert.match(html, /aria-label="Remove Legacy Filter filter"/)
+  }
+})
+
+test('the movement filter drop zone fills the remaining filter section', async () => {
+  for (const printSide of [undefined, 'front']) {
+    const html = await renderToString(createSSRApp(OrderCardTemplate, {
+      card: draft(), filters: [], selectedFilter: null, printSide,
+    }))
+    assert.match(html, /<fieldset[^>]*class="[^"]*\bflex\b[^"]*flex-col/)
+    assert.match(html, /<section class="[^"]*\bflex-1\b[^"]*" aria-label="Filter 1 filters"/)
+    assert.doesNotMatch(html, /<section class="[^"]*\bflex-1\b[^"]*" aria-label="Filter 1 target filters"/)
+  }
+})
+
+test('Order Card targets accept both filter types while movement actions reject combat filters', async () => {
+  const movement = { id: 'walk', type: 'movement', label: 'Walk' }
+  const combat = { id: 'armor', type: 'combat', label: 'Armor' }
+  const props = { card: draft(), filters: [movement, combat], selectedFilter: combat }
+  const emitted = []
+  let editor
+  await renderToString(createSSRApp({
+    setup() {
+      editor = OrderCardTemplate.setup(props, { emit: (...args) => emitted.push(args), expose() {} })
+      return () => h('div')
+    },
+  }))
+  const movementField = props.card.filters[0].id
+  const targetField = `target:${movementField}`
+  const applyUpdate = () => {
+    props.card = emitted.findLast(([event]) => event === 'update')[1]
+    emitted.length = 0
+  }
+  editor.dropFilter(targetField, 0, JSON.stringify({ kind: 'library', filterId: combat.id }))
+  applyUpdate()
+  editor.addSelectedFilter(movementField)
+  assert.ok(emitted.some(([event, message]) => event === 'error' && /movement/i.test(message)))
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
+  emitted.length = 0
+  editor.dropFilter(movementField, 0, JSON.stringify({ kind: 'library', filterId: combat.id }))
+  assert.ok(emitted.some(([event, message]) => event === 'error' && /movement/i.test(message)))
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
+  emitted.length = 0
+  editor.dropFilter(movementField, 0, JSON.stringify({ kind: 'card', field: targetField, index: 0, value: combat.id }))
+  assert.ok(emitted.some(([event, message]) => event === 'error' && /movement/i.test(message)))
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
+  emitted.length = 0
+  editor.dropFilter(targetField, 1, JSON.stringify({ kind: 'library', filterId: movement.id }))
+  applyUpdate()
+  editor.moveMovementFilter(targetField, 1, 0)
+  applyUpdate()
+  assert.deepEqual(props.card.filters[0].targetFilterIds, ['walk', 'armor'])
+  editor.dropFilter(targetField, 2, JSON.stringify({ kind: 'library', filterId: combat.id }))
+  assert.ok(emitted.some(([event, message]) => event === 'error' && /at most 2 filters/i.test(message)))
+  assert.equal(emitted.some(([event]) => event === 'update'), false)
+  emitted.length = 0
+  editor.removeMovementFilter(targetField, 1)
+  applyUpdate()
+  editor.addSelectedFilter(targetField)
+  applyUpdate()
+  assert.deepEqual(props.card.filters[0].targetFilterIds, ['walk', 'armor'])
 })
 
 test('Order Card print pages paginate eight landscape cards and generate a matching Action Card reverse sheet', async () => {

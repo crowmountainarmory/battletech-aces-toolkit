@@ -72,8 +72,9 @@ Applied to this app:
 - **Combat Card**: UUID identity, role, up to five ordered combat Rule Filter selections, an ordered overheat text list, and a default order number.
 - **Commander Card**: UUID identity, commander name, faction, and one or more commander modes.
 - **Commander Mode**: per-commander configuration identified by a single-character mode (such as `A`, `B`, `C`) plus orders, ordered Rule Filter target groups, support orders, and strategy decisions.
-- **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, Order Cards, a workspace Order Card, timestamps, and recent-use metadata.
+- **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, Order Cards, a workspace Order Card, timestamps, and recent-use metadata. Order Cards default to number order until manually reordered; an optional persisted ID list preserves the chosen tray and print order independently of card numbers.
 - **Deck Card Link**: ordered join record associating a deck with an Action Card.
+- **Deck trays**: a shared tray handles expansion, counts, printing, and per-card move/remove controls. Commander previews retain their existing behavior; Action Cards move within their role stack, while Order Card tray ordering does not change order numbers.
 - **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and landscape Order Cards with an automatically generated “Action Card” reverse sheet.
 - **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander, Action, and Order Cards wherever a filter of their type is accepted.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
@@ -91,7 +92,7 @@ Applied to this app:
 - Deck and Card use a **many-to-many** relationship, but deck composition is specialized by card type.
 - A Deck can contain multiple saved Commander Cards and has one current workspace commander, which may be an unsaved draft.
 - Each Commander Card can contain many Commander Modes.
-- Order Cards belong to one deck, are saved locally as they are edited, and use an explicit workspace ID on the deck. Their inline flavor/condition references may use Movement or Combat Rule Filters; their target and movement action lists may reference only Movement Rule Filters.
+- Order Cards belong to one deck, are saved locally as they are edited, and use an explicit workspace ID on the deck. Their inline flavor/condition references and target lists may use Movement or Combat Rule Filters; movement action lists may reference only Movement Rule Filters.
 - Movement Filters belong to exactly one Movement Card and are grouped/ordered by profile (aggressive/balanced/cautious), with up to 4 filters per card.
 - Movement Filter Actions belong to exactly one Movement Filter and are ordered many-to-many references to `movement`-typed Rule Filters.
 - Combat card target entries are ordered Rule Filter links (`sortOrder`); an Action Card's combat side holds at most five. Database version 11 relaxes the former one-link-per-card index on `combatCardId`; existing single links load as a one-item list.
