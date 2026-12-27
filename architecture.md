@@ -75,7 +75,7 @@ Applied to this app:
 - **Deck**: UUID identity, name, saved commander cards, a workspace commander, ordered Action Card memberships, a workspace Action Card, Order Cards, a workspace Order Card, timestamps, and recent-use metadata. Order Cards default to number order until manually reordered; an optional persisted ID list preserves the chosen tray and print order independently of card numbers.
 - **Deck Card Link**: ordered join record associating a deck with an Action Card.
 - **Deck trays**: a shared tray handles expansion, counts, printing, and per-card move/remove controls. Commander previews retain their existing behavior; Action Cards move within their role stack, while Order Card tray ordering does not change order numbers.
-- **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and landscape Order Cards with an automatically generated “Action Card” reverse sheet.
+- **Deck print pages**: a transient, local print view built from saved deck membership; Commander faces precede role-grouped Action Card faces and landscape Order Cards paired side by side with their automatically generated “Action Card” backs.
 - **Rule Filter**: a preset or custom rule reference with a stable UUID/key and a `movement` or `combat` type, reusable across cards. Custom filters (either type) store text with optional icons and can be used on Commander, Action, and Order Cards wherever a filter of their type is accepted.
 - **Rule**: trigger, conditions, effects, priority, dependencies, scope.
 - **Simulation Profile** (future): external mapping and run configuration.

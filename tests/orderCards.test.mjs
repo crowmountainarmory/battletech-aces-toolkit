@@ -163,22 +163,30 @@ test('Order Card targets accept both filter types while movement actions reject 
   assert.deepEqual(props.card.filters[0].targetFilterIds, ['walk', 'armor'])
 })
 
-test('Order Card print pages paginate eight landscape cards and generate a matching Action Card reverse sheet', async () => {
-  const cards = Array.from({ length: 4 }, (_, index) => ({
+test('Order Card print pages pair each front and back side by side, four pairs per page', async () => {
+  const cards = Array.from({ length: 5 }, (_, index) => ({
     ...draft(),
     id: `order-${index}`,
     orderNumber: index,
     name: `Order ${index}`,
   }))
   const pages = buildDeckPrintPages([], [], cards)
-  assert.deepEqual(pages.map((page) => [page.kind, page.side, page.cards.length]), [
-    ['order', 'front', 4], ['order', 'back', 4],
+  assert.deepEqual(pages.map((page) => [page.kind, page.cards.length]), [
+    ['order', 4], ['order', 1],
   ])
+  assert.deepEqual(buildDeckPrintPages([], [], []).filter((page) => page.kind === 'order'), [])
+  assert.deepEqual(buildDeckPrintPages([], [], cards.slice(0, 4)).map((page) => page.cards.length), [4])
+  assert.deepEqual(pages.flatMap((page) => page.cards.map((card) => card.id)), cards.map((card) => card.id))
 
   const html = await renderToString(createSSRApp(DeckPrint, { pages, filters: [], portraits: {} }))
-  assert.equal((html.match(/aria-label="Order Card front"/g) ?? []).length, 4)
-  assert.equal((html.match(/aria-label="Order Card back"/g) ?? []).length, 4)
-  assert.equal((html.match(/>Action Card<\/article>/g) ?? []).length, 4)
+  assert.equal((html.match(/aria-label="Order Card front"/g) ?? []).length, 5)
+  assert.equal((html.match(/aria-label="Order Card back"/g) ?? []).length, 5)
+  assert.equal((html.match(/>Action Card<\/article>/g) ?? []).length, 5)
+  assert.equal((html.match(/class="deck-print-orders"/g) ?? []).length, 2)
+  for (const row of [1, 2, 3, 4]) {
+    assert.match(html, new RegExp(`class="deck-print-order" style="grid-column:1;grid-row:${row};"[^>]*>.*?aria-label="Order Card front"`))
+    assert.match(html, new RegExp(`class="deck-print-order" style="grid-column:2;grid-row:${row};"[^>]*>.*?aria-label="Order Card back"`))
+  }
   assert.match(html, /class="deck-print-orders"/)
   assert.match(html, /aspect-\[7\/5\]/)
   assert.doesNotMatch(html, /Available filters/)

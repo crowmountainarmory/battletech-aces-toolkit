@@ -30,9 +30,11 @@ defineProps<{
         </template>
       </div>
       <div v-else class="deck-print-orders">
-        <div v-for="(card, index) in page.cards" :key="card.id" class="deck-print-order" :style="{ gridColumn: index % 2 + 1, gridRow: Math.floor(index / 2) + 1 }">
-          <OrderCardTemplate :card="card" :filters="filters" :selected-filter="null" :print-side="page.side" />
-        </div>
+        <template v-for="(card, index) in page.cards" :key="card.id">
+          <div v-for="side in (['front', 'back'] as const)" :key="side" class="deck-print-order" :style="{ gridColumn: side === 'front' ? 1 : 2, gridRow: index + 1 }">
+            <OrderCardTemplate :card="card" :filters="filters" :selected-filter="null" :print-side="side" />
+          </div>
+        </template>
       </div>
     </section>
   </div>
@@ -89,8 +91,7 @@ defineProps<{
 .deck-print-order {
   width: 672px;
   height: 480px;
-  transform: scale(0.5);
-  transform-origin: top left;
+  zoom: 0.5;
 }
 
 .deck-print-commander {

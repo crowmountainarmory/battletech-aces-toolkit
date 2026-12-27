@@ -5,7 +5,7 @@ import { groupActionCards } from './actionCards'
 export type DeckPrintPage =
   | { kind: 'commander'; cards: DeckCommander[] }
   | { kind: 'action'; role: string; cards: ActionCardDetailsDto[] }
-  | { kind: 'order'; side: 'front' | 'back'; cards: OrderCardDto[] }
+  | { kind: 'order'; cards: OrderCardDto[] }
 
 export function buildDeckPrintPages(
   commanders: DeckCommander[],
@@ -21,10 +21,8 @@ export function buildDeckPrintPages(
       pages.push({ kind: 'action', role: group.role, cards: group.cards.slice(index, index + 4) })
     }
   }
-  for (let index = 0; index < orders.length; index += 8) {
-    const cards = orders.slice(index, index + 8)
-    pages.push({ kind: 'order', side: 'front', cards })
-    pages.push({ kind: 'order', side: 'back', cards })
+  for (let index = 0; index < orders.length; index += 4) {
+    pages.push({ kind: 'order', cards: orders.slice(index, index + 4) })
   }
   return pages
 }
