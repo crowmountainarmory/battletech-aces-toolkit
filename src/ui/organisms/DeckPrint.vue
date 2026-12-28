@@ -102,8 +102,7 @@ defineProps<{
 .deck-print-action {
   width: 672px;
   height: 480px;
-  transform: scale(0.5);
-  transform-origin: top left;
+  zoom: 0.5;
 }
 
 .deck-print-root .action-print-template > div {
@@ -154,6 +153,22 @@ defineProps<{
   .deck-print-root {
     position: static;
     visibility: visible;
+  }
+
+  .deck-print-root .action-card-face.bg-gradient-to-b {
+    position: relative;
+    isolation: isolate;
+    background-image: none;
+  }
+
+  /* Printing the gradient directly on the card can misplace it across PDF pages. */
+  .deck-print-root .action-card-face.bg-gradient-to-b::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    --tw-gradient-stops: inherit;
+    background-image: linear-gradient(var(--tw-gradient-stops));
   }
 }
 </style>
