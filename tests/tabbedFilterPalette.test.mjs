@@ -83,3 +83,17 @@ test('movement filters are enabled when both filter types are allowed', async ()
   assert.match(html, /draggable="true"/)
   assert.doesNotMatch(html, /title="Movement filters cannot be used here\."/)
 })
+
+test('custom filter buttons have an opaque background for both filter types', async () => {
+  for (const type of ['movement', 'combat']) {
+    const html = await renderToString(createSSRApp(TabbedFilterPalette, {
+      filters,
+      selectedId: null,
+      allowedTypes: ['movement', 'combat'],
+      defaultType: type,
+      allowCustom: true,
+    }))
+
+    assert.match(html, new RegExp(`<button[^>]*class="[^"]*\\bbg-amber-700\\b[^"]*"[^>]*>Create custom ${type} filter</button>`))
+  }
+})

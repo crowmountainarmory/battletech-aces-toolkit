@@ -111,7 +111,7 @@ function selectFilter(id: string): void {
       >
         <template v-for="type in customTypes" :key="type">
           <div v-if="editingCustom[type] || filterType === type" v-show="filterType === type">
-            <button v-if="!editingCustom[type]" type="button" :disabled="disabled" class="mt-2 rounded-lg border border-amber-300/40 px-3 py-2 text-sm text-amber-100 disabled:opacity-50" @click="editingCustom[type] = true">Create custom {{ type }} filter</button>
+            <button v-if="!editingCustom[type]" type="button" :disabled="disabled" class="mt-2 rounded-lg border border-amber-300/40 bg-amber-700 px-3 py-2 text-sm text-amber-100 disabled:opacity-50" @click="editingCustom[type] = true">Create custom {{ type }} filter</button>
             <CustomMovementFilterEditor v-else-if="saveCustom" :type="type" :filters="filters" :save="(name, parts) => saveCustom!(type, name, parts)" @close="editingCustom[type] = false" />
           </div>
         </template>
