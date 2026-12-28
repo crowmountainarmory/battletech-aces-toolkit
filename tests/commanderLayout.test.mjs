@@ -224,6 +224,15 @@ test('filter zone headers accept slot content and retain a text fallback', async
   assert.match(custom, /aria-label="Red filters"/)
 })
 
+test('active filter zones stack their controls above neighboring zones', async () => {
+  const html = await renderToString(createSSRApp(CommanderFilterZone, {
+    label: 'Movement', field: 'movement', items: ['First', 'Second'], filters: [], selectedFilter: null,
+  }))
+
+  assert.match(html, /<section class="[^"]*\brelative\b[^"]*hover:z-10[^"]*focus-within:z-20![^"]*" aria-label="Movement filters"/)
+  assert.match(html, /data-filter-controls[^>]*group-hover:opacity-100[^>]*group-focus-within:opacity-100/)
+})
+
 test('filter additions remain available for five entries and stop at six', async () => {
   const props = { label: 'Red', field: 'redTargetFilters', filters: [], selectedFilter: { id: 'test', label: 'Test', iconName: null } }
   const render = items => renderToString(createSSRApp(CommanderFilterZone, { ...props, items }))
