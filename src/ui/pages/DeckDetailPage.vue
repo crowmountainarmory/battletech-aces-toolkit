@@ -807,7 +807,7 @@ onBeforeUnmount(() => {
             <section aria-label="Commander Card Workspace">
               <div class="flex gap-4 mb-2">
                 <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="currentSaved || cardActionPending" @click="saveToDeck">{{ currentSaved ? 'Saved to deck' : 'Save commander to deck' }}</button>
-                <button type="button" class="rounded-lg border border-violet-300/40 px-4 py-2 text-sm text-violet-50 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">Create New commander</button>
+                <button type="button" class="rounded-lg bg-violet-600 px-4 py-2 text-sm text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!currentSaved || cardActionPending" @click="switchCommander()">Create New commander</button>
               </div>
               <div class="grid items-start gap-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 <TabbedFilterPalette
