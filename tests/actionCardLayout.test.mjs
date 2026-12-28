@@ -7,12 +7,14 @@ import { createServer } from 'vite'
 let server
 let ActionCardTemplate
 let ActionCardDeckTray
+let DeckTray
 let createActionCardDraft
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   ;({ default: ActionCardTemplate } = await server.ssrLoadModule('/src/ui/organisms/ActionCardTemplate.vue'))
   ;({ default: ActionCardDeckTray } = await server.ssrLoadModule('/src/ui/organisms/ActionCardDeckTray.vue'))
+  ;({ default: DeckTray } = await server.ssrLoadModule('/src/ui/organisms/DeckTray.vue'))
   ;({ createActionCardDraft } = await server.ssrLoadModule('/src/application/actionCards.ts'))
 })
 
@@ -47,21 +49,25 @@ test('same-role Movement previews overlap while remaining individually selectabl
   const second = draft()
   second.actionCard.id = 'second'
   second.movementCard.defaultOrderNumber = 2
-  const expandedTray = {
-    ...ActionCardDeckTray,
-    setup(props, context) {
-      const state = ActionCardDeckTray.setup(props, context)
-      state.expanded.value = true
-      return state
-    },
+  const setup = DeckTray.setup
+  DeckTray.setup = (props, context) => {
+    const state = setup(props, context)
+    state.expanded.value = true
+    return state
   }
-  const html = await renderToString(createSSRApp(expandedTray, {
-    cards: [first, second], filters, currentId: first.actionCard.id, currentSaved: true, busy: false,
-  }))
+  let html
+  try {
+    html = await renderToString(createSSRApp(ActionCardDeckTray, {
+      cards: [first, second], filters, currentId: first.actionCard.id, currentSaved: true, busy: false,
+    }))
+  } finally {
+    DeckTray.setup = setup
+  }
 
   assert.equal((html.match(/aria-label="Open Brawler Movement \d{3} in workspace"/g) ?? []).length, 2)
-  assert.equal((html.match(/-mt-\[5\.5rem\]/g) ?? []).length, 2)
-  assert.match(html, /first:mt-0/)
+  assert.equal((html.match(/-mt-\[5\.5rem\]/g) ?? []).length, 1)
+  assert.match(html, /aria-label="Move Brawler Movement 001 down"/)
+  assert.match(html, /aria-label="Remove Brawler Movement 002 from deck"/)
 })
 
 after(async () => {

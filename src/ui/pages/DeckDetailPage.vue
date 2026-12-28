@@ -9,14 +9,15 @@ import { snapshotCommanderMode, snapshotInlineSegments } from '../../application
 import { buildDeckPrintPages } from '../../application/deckPrint'
 import type { DeckPrintPage } from '../../application/deckPrint'
 import { bundledPortraits } from '../../application/portraits'
-import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, CustomMovementFilterPart, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
+import type { ActionCardDetailsDto, CommanderCardDto, CommanderModeDto, CommanderPortrait, CustomMovementFilterPart, OrderCardDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import type { DeckDto } from '../../infrastructure/indexeddb/dto/deck'
 import type { UploadedPortrait } from '../../infrastructure/indexeddb/dto/portrait'
 import { addWorkspaceCommanderToDeck, changeWorkspaceCommander, getOrCreateDeckCommander, listDeckCommanders, moveDeckCommander, removeDeckCommander, saveDeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import type { DeckCommander } from '../../infrastructure/indexeddb/repositories/commanderRepository'
 import { openDeck, updateDeckName } from '../../infrastructure/indexeddb/repositories/deckRepository'
-import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
+import { addWorkspaceActionCardToDeck, createActionCard, getWorkspaceActionCard, listActionCards, moveDeckActionCard, removeDeckActionCard, saveActionCard, selectWorkspaceActionCard } from '../../infrastructure/indexeddb/repositories/actionCardRepository'
 import { listAllRuleFilters, saveCustomFilter } from '../../infrastructure/indexeddb/repositories/ruleFilterRepository'
+import { createOrderCard, getWorkspaceOrderCard, listOrderCards, moveDeckOrderCard, removeDeckOrderCard, saveOrderCard, selectWorkspaceOrderCard } from '../../infrastructure/indexeddb/repositories/orderCardRepository'
 import { getUploadedPortrait, listUploadedPortraits } from '../../infrastructure/indexeddb/repositories/portraitRepository'
 import CommanderCardTemplate from '../organisms/CommanderCardTemplate.vue'
 import CommanderDeckTray from '../organisms/CommanderDeckTray.vue'
@@ -27,6 +28,8 @@ import TabbedFilterPalette from '../organisms/TabbedFilterPalette.vue'
 import PortraitDialog from '../organisms/PortraitDialog.vue'
 import { overflowingPrintArea } from '../printOverflow'
 import DeckWorkspaceMode from '../organisms/DeckWorkspaceMode.vue'
+import OrderCardTemplate from '../organisms/OrderCardTemplate.vue'
+import OrderCardDeckTray from '../organisms/OrderCardDeckTray.vue'
 
 const route = useRoute()
 const deck = ref<DeckDto | null>(null)
@@ -36,9 +39,12 @@ const mode = ref<CommanderModeDto | null>(null)
 const savedCommanders = ref<DeckCommander[]>([])
 const actionCard = ref<ActionCardDetailsDto | null>(null)
 const savedActionCards = ref<ActionCardDetailsDto[]>([])
+const orderCard = ref<OrderCardDto | null>(null)
+const savedOrderCards = ref<OrderCardDto[]>([])
 const trayPortraits = ref<Record<string, string>>({})
 const cardActionPending = ref(false)
 const actionCardPending = ref(false)
+const orderCardPending = ref(false)
 const printPending = ref(false)
 const printPages = ref<DeckPrintPage[]>([])
 const printPortraits = ref<Record<string, string>>({})
@@ -50,6 +56,7 @@ const loadError = ref('')
 const deckNameSaveError = ref('')
 const saveError = ref('')
 const actionCardSaveError = ref('')
+const orderCardSaveError = ref('')
 const actionError = ref('')
 let saveRevision = 0
 let deckNameRevision = 0
@@ -70,6 +77,20 @@ const saves = createDebouncedSave(
   },
   (error) => {
     saveError.value = error instanceof Error ? error.message : 'Unable to save the commander card.'
+  },
+)
+const orderCardSaves = createDebouncedSave(
+  async (card: OrderCardDto) => {
+    const saved = await saveOrderCard(card)
+    if (orderCard.value?.id === saved.id) orderCard.value = snapshotOrderCard(saved)
+    const index = savedOrderCards.value.findIndex((item) => item.id === saved.id)
+    if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(saved))
+    else savedOrderCards.value.push(snapshotOrderCard(saved))
+    if (!deck.value?.orderCardIds) savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
+    orderCardSaveError.value = ''
+  },
+  (error) => {
+    orderCardSaveError.value = error instanceof Error ? error.message : 'Unable to save the Order Card.'
   },
 )
 const actionCardSaves = createDebouncedSave(
@@ -102,13 +123,119 @@ const selectedFilter = computed(() =>
 )
 const currentSaved = computed(() => savedCommanders.value.some((card) => card.commander.id === commander.value?.id))
 const currentActionSaved = computed(() => !actionCard.value || savedActionCards.value.some((card) => card.actionCard.id === actionCard.value?.actionCard.id))
-const canPrint = computed(() => savedCommanders.value.length + savedActionCards.value.length > 0)
+const canPrint = computed(() => savedCommanders.value.length + savedActionCards.value.length + savedOrderCards.value.length > 0)
 
 async function createCustomFilterRecord(type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]): Promise<void> {
   const filter = createCustomFilter(type, name, parts)
   await saveCustomFilter(filter)
   filters.value = [...filters.value, filter].sort((left, right) => left.label.localeCompare(right.label))
   selectedFilterId.value = filter.id
+}
+
+function snapshotOrderCard(card: OrderCardDto): OrderCardDto {
+  const copySegments = (segments: OrderCardDto['flavorTextInlineText']) => segments?.map((segment) => ({
+    ...segment,
+    ...(segment.type === 'filter' && segment.customParts
+      ? { customParts: segment.customParts.map((part) => ({ ...part })) }
+      : {}),
+  }))
+  return {
+    ...card,
+    flavorTextInlineText: copySegments(card.flavorTextInlineText),
+    filters: card.filters.map((filter) => ({
+      ...filter,
+      targetFilterIds: [...(filter.targetFilterIds ?? [])],
+      movementFilterIds: [...filter.movementFilterIds],
+      conditionInlineText: copySegments(filter.conditionInlineText),
+    })),
+  }
+}
+
+function updateOrderCard(card: OrderCardDto): void {
+  const snapshot = snapshotOrderCard(card)
+  orderCard.value = snapshot
+  const index = savedOrderCards.value.findIndex((item) => item.id === card.id)
+  if (index !== -1) savedOrderCards.value.splice(index, 1, snapshotOrderCard(snapshot))
+  if (!deck.value?.orderCardIds) savedOrderCards.value.sort((left, right) => left.orderNumber - right.orderNumber)
+  orderCardSaves.schedule(snapshot)
+}
+
+async function createDeckOrderCard(): Promise<void> {
+  if (!deckId.value || orderCardPending.value) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    orderCard.value = await createOrderCard(deckId.value)
+    savedOrderCards.value = await listOrderCards(deckId.value)
+    if (deck.value?.orderCardIds) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((card) => card.id) }
+    selectedFilterId.value = null
+    orderCardSaveError.value = ''
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to create the Order Card.'
+  } finally {
+    orderCardPending.value = false
+  }
+}
+
+async function switchOrderCard(id: string): Promise<void> {
+  if (!orderCard.value || orderCardPending.value || id === orderCard.value.id) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    orderCard.value = await selectWorkspaceOrderCard(deckId.value, id)
+    selectedFilterId.value = null
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to switch Order Cards.'
+  } finally {
+    orderCardPending.value = false
+  }
+}
+
+async function moveOrderCard(id: string, direction: -1 | 1): Promise<void> {
+  if (orderCardPending.value) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    savedOrderCards.value = await moveDeckOrderCard(deckId.value, id, direction)
+    if (deck.value) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((card) => card.id) }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to reorder the Order Cards.'
+  } finally {
+    orderCardPending.value = false
+  }
+}
+
+async function removeOrderCard(id: string): Promise<void> {
+  if (orderCardPending.value) return
+  const card = savedOrderCards.value.find((item) => item.id === id)
+  if (!card) {
+    actionError.value = 'That Order Card is no longer in this deck.'
+    return
+  }
+  if (!window.confirm(`Remove ${card.name || 'this unnamed Order Card'} from this deck? This cannot be undone.`)) return
+  orderCardPending.value = true
+  try {
+    await orderCardSaves.flush()
+    if (orderCardSaveError.value) return
+    await removeDeckOrderCard(deckId.value, id)
+    savedOrderCards.value = await listOrderCards(deckId.value)
+    if (deck.value?.orderCardIds) deck.value = { ...deck.value, orderCardIds: savedOrderCards.value.map((item) => item.id) }
+    if (orderCard.value?.id === id) {
+      orderCard.value = await getWorkspaceOrderCard(deckId.value)
+      selectedFilterId.value = null
+    }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to remove the Order Card from the deck.'
+  } finally {
+    orderCardPending.value = false
+  }
 }
 
 function finishPrinting(): void {
@@ -120,17 +247,19 @@ function finishPrinting(): void {
 }
 
 async function printDeck(): Promise<void> {
-  if (!deckId.value || !canPrint.value || cardActionPending.value || actionCardPending.value || printPending.value) return
+  if (!deckId.value || !canPrint.value || cardActionPending.value || actionCardPending.value || orderCardPending.value || printPending.value) return
   printPending.value = true
   actionError.value = ''
   try {
-    await Promise.all([saves.flush(), actionCardSaves.flush()])
-    if (saveError.value || actionCardSaveError.value) {
+    await Promise.all([saves.flush(), actionCardSaves.flush(), orderCardSaves.flush()])
+    if (saveError.value || actionCardSaveError.value || orderCardSaveError.value) {
       finishPrinting()
       return
     }
-    const [commanders, actions] = await Promise.all([listDeckCommanders(deckId.value), listActionCards(deckId.value)])
-    const pages = buildDeckPrintPages(commanders, actions)
+    const [commanders, actions, orders] = await Promise.all([
+      listDeckCommanders(deckId.value), listActionCards(deckId.value), listOrderCards(deckId.value),
+    ])
+    const pages = buildDeckPrintPages(commanders, actions, orders)
     if (!pages.length) throw new Error('There are no saved cards in this deck to print.')
     const portraits: Record<string, string> = {}
     for (const { commander: card } of commanders) {
@@ -180,15 +309,17 @@ async function loadDeck(id: string): Promise<void> {
   selectedFilterId.value = null
   portraitDialog.value = false
   try {
-    await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush()])
+    await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush(), orderCardSaves.flush()])
     const loadedDeck = id ? await openDeck(id) : null
     if (!loadedDeck) throw new Error('Deck not found.')
-    const [card, availableFilters, cards, loadedActionCards, workspaceActionCard] = await Promise.all([
+    const [card, availableFilters, cards, loadedActionCards, workspaceActionCard, loadedOrderCards, workspaceOrderCard] = await Promise.all([
       getOrCreateDeckCommander(id),
       listAllRuleFilters(),
       listDeckCommanders(id),
       listActionCards(id),
       getWorkspaceActionCard(id),
+      listOrderCards(id),
+      getWorkspaceOrderCard(id),
     ])
     if (revision !== loadRevision) return
     deck.value = loadedDeck
@@ -198,6 +329,8 @@ async function loadDeck(id: string): Promise<void> {
     savedCommanders.value = cards
     savedActionCards.value = loadedActionCards
     actionCard.value = workspaceActionCard
+    savedOrderCards.value = loadedOrderCards
+    orderCard.value = workspaceOrderCard
     filters.value = availableFilters.sort((left, right) => left.label.localeCompare(right.label))
     saveError.value = ''
   } catch (error) {
@@ -208,6 +341,8 @@ async function loadDeck(id: string): Promise<void> {
     savedCommanders.value = []
     actionCard.value = null
     savedActionCards.value = []
+    savedOrderCards.value = []
+    orderCard.value = null
     loadError.value = error instanceof Error ? error.message : 'Unable to load this deck.'
   } finally {
     if (revision === loadRevision) isLoading.value = false
@@ -288,6 +423,49 @@ async function switchActionCard(id: string): Promise<void> {
     actionError.value = ''
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'Unable to switch Action Cards.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function moveActionCard(id: string, direction: -1 | 1): Promise<void> {
+  if (actionCardPending.value) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    await moveDeckActionCard(deckId.value, id, direction)
+    savedActionCards.value = await listActionCards(deckId.value)
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to reorder the Action Cards.'
+  } finally {
+    actionCardPending.value = false
+  }
+}
+
+async function removeActionCard(id: string): Promise<void> {
+  if (actionCardPending.value) return
+  const card = savedActionCards.value.find((item) => item.actionCard.id === id)
+  if (!card) {
+    actionError.value = 'That Action Card is no longer in this deck.'
+    return
+  }
+  const label = `${card.actionCard.role || 'this unnamed role'} Movement ${String(card.movementCard.defaultOrderNumber).padStart(3, '0')}`
+  if (!window.confirm(`Remove ${label} from this deck? This cannot be undone.`)) return
+  actionCardPending.value = true
+  try {
+    await actionCardSaves.flush()
+    if (actionCardSaveError.value) return
+    await removeDeckActionCard(deckId.value, id)
+    savedActionCards.value = await listActionCards(deckId.value)
+    if (actionCard.value?.actionCard.id === id) {
+      actionCard.value = await getWorkspaceActionCard(deckId.value)
+      selectedFilterId.value = null
+    }
+    actionError.value = ''
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : 'Unable to remove the Action Card from the deck.'
   } finally {
     actionCardPending.value = false
   }
@@ -565,13 +743,13 @@ function removeFilter(field: CommanderFilterField, index: number): void {
 watch(deckId, (id) => { void loadDeck(id) }, { immediate: true })
 
 async function allowNavigation(): Promise<boolean> {
-  if (cardActionPending.value || actionCardPending.value || printPending.value) return false
-  await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush()])
-  return !saveError.value && !actionCardSaveError.value && !deckNameSaveError.value
+  if (cardActionPending.value || actionCardPending.value || orderCardPending.value || printPending.value) return false
+  await Promise.all([saves.flush(), actionCardSaves.flush(), deckNameSaves.flush(), orderCardSaves.flush()])
+  return !saveError.value && !actionCardSaveError.value && !orderCardSaveError.value && !deckNameSaveError.value
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (cardActionPending.value || actionCardPending.value || saves.hasPending() || actionCardSaves.hasPending() || deckNameSaves.hasPending() || saveError.value || actionCardSaveError.value || deckNameSaveError.value) event.preventDefault()
+  if (cardActionPending.value || actionCardPending.value || orderCardPending.value || saves.hasPending() || actionCardSaves.hasPending() || deckNameSaves.hasPending() || orderCardSaves.hasPending() || saveError.value || actionCardSaveError.value || deckNameSaveError.value || orderCardSaveError.value) event.preventDefault()
 }
 
 onBeforeRouteLeave(allowNavigation)
@@ -600,7 +778,7 @@ onBeforeUnmount(() => {
       <p v-if="isLoading" class="text-slate-300">Loading deck...</p>
       <p v-else-if="loadError" role="alert" class="text-red-300">{{ loadError }}</p>
       <template v-else-if="commander && mode">
-        <div v-if="deckNameSaveError || saveError || actionCardSaveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
+        <div v-if="deckNameSaveError || saveError || actionCardSaveError || orderCardSaveError || actionError" class="fixed right-4 bottom-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto">
           <div v-if="deckNameSaveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
             Could not save the deck name: {{ deckNameSaveError }}
             <button type="button" class="ml-2 underline" @click="saveDeckName">Retry saving</button>
@@ -613,11 +791,16 @@ onBeforeUnmount(() => {
             Could not save the Action Card: {{ actionCardSaveError }}
             <button type="button" class="ml-2 underline" @click="actionCard && updateActionCard(actionCard)">Retry saving</button>
           </div>
+          <div v-if="orderCardSaveError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">
+            Could not save the Order Card: {{ orderCardSaveError }}
+            <button type="button" class="ml-2 underline" @click="orderCard && updateOrderCard(orderCard)">Retry saving</button>
+          </div>
           <p v-if="actionError" role="alert" class="rounded-lg border border-red-400/40 bg-red-950 p-3 text-sm text-red-200 shadow-lg">{{ actionError }}</p>
         </div>
 
-        <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @print-deck="printDeck" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
-        <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @print-deck="printDeck" />
+        <CommanderDeckTray :cards="savedCommanders" :filters="filters" :current-id="commander.id" :current-saved="currentSaved" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" :portraits="trayPortraits" @select="switchCommander" @move="moveCommander" @remove="removeCommander" @print-deck="printDeck" @portrait-error="actionError = 'Unable to display a deck portrait.'" />
+        <ActionCardDeckTray :cards="savedActionCards" :filters="filters" :current-id="actionCard?.actionCard.id ?? ''" :current-saved="currentActionSaved" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" @select="switchActionCard" @move="moveActionCard" @remove="removeActionCard" @print-deck="printDeck" />
+        <OrderCardDeckTray :cards="savedOrderCards" :current-id="orderCard?.id ?? ''" :busy="cardActionPending || actionCardPending || orderCardPending || printPending" :can-print="canPrint" @select="switchOrderCard" @move="moveOrderCard" @remove="removeOrderCard" @print-deck="printDeck" />
         <p v-if="cardActionPending" class="text-sm text-slate-300">Updating workspace...</p>
         <DeckWorkspaceMode v-else>
           <template #commander>
@@ -674,6 +857,31 @@ onBeforeUnmount(() => {
                 @select-filter="selectedFilterId = $event"
               />
               <p v-else class="text-sm text-slate-300">Create an Action Card to begin authoring its two sides.</p>
+            </section>
+          </template>
+          <template #order>
+            <section aria-label="Order Card Workspace">
+              <div class="mb-2 flex gap-3">
+                <button
+                  type="button"
+                  class="rounded-lg bg-sky-700 px-4 py-2 text-sm font-bold text-white hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  :disabled="orderCardPending || !deck"
+                  @click="createDeckOrderCard"
+                >Create new Order Card</button>
+                <span v-if="orderCard" class="self-center text-sm text-sky-100">Order Cards save automatically to this deck.</span>
+              </div>
+              <p v-if="orderCardPending" class="text-sm text-slate-300">Updating Order Card...</p>
+              <OrderCardTemplate
+                v-else-if="orderCard"
+                :card="orderCard"
+                :filters="filters"
+                :selected-filter="selectedFilter"
+                :save-custom="createCustomFilterRecord"
+                @update="updateOrderCard"
+                @error="actionError = $event"
+                @select-filter="selectedFilterId = $event"
+              />
+              <p v-else class="text-sm text-slate-300">Create an Order Card to begin authoring orders.</p>
             </section>
           </template>
         </DeckWorkspaceMode>

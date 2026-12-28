@@ -1,7 +1,7 @@
 import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 11
+const DATABASE_VERSION = 12
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -16,6 +16,7 @@ export const objectStoreNames = {
   commanderCards: 'commanderCards',
   commanderModes: 'commanderModes',
   portraits: 'portraits',
+  orderCards: 'orderCards',
   metadata: 'metadata',
 } as const
 
@@ -162,6 +163,13 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
 
     if (!database.objectStoreNames.contains(objectStoreNames.portraits)) {
       database.createObjectStore(objectStoreNames.portraits, { keyPath: 'id' })
+    }
+
+    if (!database.objectStoreNames.contains(objectStoreNames.orderCards)) {
+      const orderCardStore = database.createObjectStore(objectStoreNames.orderCards, { keyPath: 'id' })
+      orderCardStore.createIndex('deckId', 'deckId', { unique: false })
+      orderCardStore.createIndex('deckId_orderNumber', ['deckId', 'orderNumber'], { unique: true })
+      orderCardStore.createIndex('updatedAt', 'updatedAt', { unique: false })
     }
 
     if (transaction && event.oldVersion === 0) {

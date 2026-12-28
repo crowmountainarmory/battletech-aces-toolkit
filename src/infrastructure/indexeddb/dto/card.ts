@@ -1,10 +1,12 @@
 import type { Uuid } from './deck'
 import type { AcesIconName } from './acesIcon'
 
-export type CardType = 'movement' | 'combat' | 'commander'
+export type CardType = 'movement' | 'combat' | 'commander' | 'order'
 export type MovementProfile = string
 export type RuleFilterType = 'movement' | 'combat'
 export type CombatRuleFilterGroup = 'target'
+export type OrderCardPhase = 'movement' | 'combat' | 'both'
+export type OrderCardRangeBracket = 'short' | 'medium' | 'long' | 'extreme'
 export type CommanderModeRuleFilterGroup =
   | 'red-target'
   | 'yellow-target'
@@ -57,6 +59,29 @@ export interface CommanderCardDto extends BaseCardDto {
   name: string
   faction: string
   portrait?: CommanderPortrait
+}
+
+export interface OrderCardFilterDto {
+  id: Uuid
+  name: string
+  condition: string | null
+  conditionInlineText?: InlineTextSegment[]
+  rangeBracket: OrderCardRangeBracket
+  targetFilterIds: Uuid[]
+  movementFilterIds: Uuid[]
+}
+
+export interface OrderCardDto extends BaseCardDto {
+  type: 'order'
+  deckId: Uuid
+  orderNumber: number
+  name: string
+  phase: OrderCardPhase
+  flavorText: string
+  flavorTextInlineText?: InlineTextSegment[]
+  filters: OrderCardFilterDto[]
+  createdAt: string
+  updatedAt: string
 }
 
 export interface PortraitCrop {
@@ -163,4 +188,4 @@ export interface CommanderModeRuleFilterLinkDto {
   updatedAt: string
 }
 
-export type CardDto = MovementCardDto | CombatCardDto | CommanderCardDto
+export type CardDto = MovementCardDto | CombatCardDto | CommanderCardDto | OrderCardDto

@@ -216,6 +216,57 @@ export async function addWorkspaceActionCardToDeck(deckId: string, cardId: strin
   })
 }
 
+export async function moveDeckActionCard(deckId: string, cardId: string, direction: -1 | 1): Promise<void> {
+  await withTransaction([objectStoreNames.decks, objectStoreNames.deckCardLinks, objectStoreNames.actionCards], 'readwrite', async (transaction) => {
+    const deck = await requestToPromise(transaction.objectStore(objectStoreNames.decks).get(deckId) as IDBRequest<DeckDto | undefined>)
+    if (!deck) throw new Error('The deck no longer exists.')
+    const linksStore = transaction.objectStore(objectStoreNames.deckCardLinks)
+    const links = await requestToPromise(linksStore.index('deckId').getAll(deckId) as IDBRequest<DeckCardLinkDto[]>)
+    links.sort((left, right) => left.sortOrder - right.sortOrder)
+    const cards = transaction.objectStore(objectStoreNames.actionCards)
+    const selected = await requestToPromise(cards.get(cardId) as IDBRequest<ActionCardDto | undefined>)
+    if (!selected || !links.some((link) => link.cardId === cardId)) throw new Error('That Action Card is no longer in this deck.')
+    const role = normalizeActionCardRole(selected.role).toLocaleLowerCase()
+    const group: DeckCardLinkDto[] = []
+    for (const link of links) {
+      const card = await requestToPromise(cards.get(link.cardId) as IDBRequest<ActionCardDto | undefined>)
+      if (!card) throw new Error('A deck Action Card link points to a missing card.')
+      if (normalizeActionCardRole(card.role).toLocaleLowerCase() === role) group.push(link)
+    }
+    const index = group.findIndex((link) => link.cardId === cardId)
+    const current = group[index]
+    const target = group[index + direction]
+    if (!current || !target) throw new Error('The Action Card’s position changed. Try again.')
+    const now = new Date().toISOString()
+    const temporaryOrder = links.reduce((highest, link) => Math.max(highest, link.sortOrder), -1) + 1
+    await requestToPromise(linksStore.put({ ...current, sortOrder: temporaryOrder, updatedAt: now }))
+    await requestToPromise(linksStore.put({ ...target, sortOrder: current.sortOrder, updatedAt: now }))
+    await requestToPromise(linksStore.put({ ...current, sortOrder: target.sortOrder, updatedAt: now }))
+    await requestToPromise(transaction.objectStore(objectStoreNames.decks).put({ ...deck, updatedAt: now }))
+  })
+}
+
+export async function removeDeckActionCard(deckId: string, cardId: string): Promise<void> {
+  await withTransaction([objectStoreNames.decks, objectStoreNames.deckCardLinks], 'readwrite', async (transaction) => {
+    const decks = transaction.objectStore(objectStoreNames.decks)
+    const deck = await requestToPromise(decks.get(deckId) as IDBRequest<DeckDto | undefined>)
+    if (!deck) throw new Error('The deck no longer exists.')
+    const store = transaction.objectStore(objectStoreNames.deckCardLinks)
+    const links = await requestToPromise(store.index('deckId').getAll(deckId) as IDBRequest<DeckCardLinkDto[]>)
+    links.sort((left, right) => left.sortOrder - right.sortOrder)
+    const index = links.findIndex((link) => link.cardId === cardId)
+    if (index < 0) throw new Error('That Action Card is no longer in this deck.')
+    const removed = links.splice(index, 1)[0]!
+    const workspaceActionCardId = deck.workspaceActionCardId === cardId
+      ? links[Math.min(index, links.length - 1)]?.cardId
+      : deck.workspaceActionCardId
+    await Promise.all([
+      requestToPromise(store.delete(removed.id)),
+      requestToPromise(decks.put({ ...deck, workspaceActionCardId, updatedAt: new Date().toISOString() })),
+    ])
+  })
+}
+
 export async function selectWorkspaceActionCard(deckId: string, cardId: string): Promise<ActionCardDetailsDto> {
   return withTransaction(
     [objectStoreNames.decks, objectStoreNames.deckCardLinks, objectStoreNames.actionCards,

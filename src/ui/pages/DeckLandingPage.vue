@@ -34,7 +34,7 @@ onMounted(() => {
   <main class="grid min-h-screen place-items-center px-5 py-12">
     <section class="w-full max-w-3xl rounded-3xl border border-violet-300/20 bg-[#1a1824]/90 p-10 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl">
       <p class="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-violet-300">
-        BattleTech Alpha Strike Aces Toolkit
+        AceTek Toolkit
       </p>
       <p class="mt-5 max-w-2xl text-[1.0625rem] text-slate-300">
         Start a new deck for custom card authoring, or reopen one of your saved decks and
@@ -46,7 +46,7 @@ onMounted(() => {
           class="inline-flex items-center justify-center rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-500 to-violet-400 px-5 py-3 font-semibold text-white no-underline transition duration-150 hover:-translate-y-0.5 hover:border-violet-200 focus:outline-none focus:ring-2 focus:ring-violet-300"
           to="/deck/new"
         >
-          Create New Deck
+          Create New Automated Deck
         </RouterLink>
         <details v-if="hasDecks" class="relative">
           <summary

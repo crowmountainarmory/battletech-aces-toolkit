@@ -12,6 +12,7 @@ let FilterPalette
 let InlineTextList
 let InlineFilterText
 let CommanderDeckTray
+let DeckTray
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
@@ -21,6 +22,7 @@ before(async () => {
   ;({ default: InlineTextList } = await server.ssrLoadModule('/src/ui/atoms/InlineTextList.vue'))
   ;({ default: InlineFilterText } = await server.ssrLoadModule('/src/ui/atoms/InlineFilterText.vue'))
   ;({ default: CommanderDeckTray } = await server.ssrLoadModule('/src/ui/organisms/CommanderDeckTray.vue'))
+  ;({ default: DeckTray } = await server.ssrLoadModule('/src/ui/organisms/DeckTray.vue'))
 })
 
 test('strategy decision additions are disabled at the limit without hiding legacy entries', async () => {
@@ -74,31 +76,36 @@ test('commander deck tray shows a count when compact and previews when expanded'
   assert.match(compact, /Commander cards.*>1<\/span>/)
   assert.doesNotMatch(compact, /Open Commander in workspace/)
 
-  const ExpandedTray = {
-    ...CommanderDeckTray,
-    setup(componentProps, context) {
-      const state = CommanderDeckTray.setup(componentProps, context)
+  async function renderExpanded(componentProps) {
+    const setup = DeckTray.setup
+    DeckTray.setup = (trayProps, context) => {
+      const state = setup(trayProps, context)
       state.expanded.value = true
       return state
-    },
+    }
+    try {
+      return await renderToString(createSSRApp(CommanderDeckTray, componentProps))
+    } finally {
+      DeckTray.setup = setup
+    }
   }
-  const expanded = await renderToString(createSSRApp(ExpandedTray, props))
+  const expanded = await renderExpanded(props)
   assert.match(expanded, /aria-expanded="true"/)
   assert.match(expanded, /aria-label="Open Commander in workspace"/)
   assert.match(expanded, /Advance, Engage, carefully/)
   assert.match(expanded, /aria-pressed="true"/)
-  const draft = await renderToString(createSSRApp(ExpandedTray, { ...props, currentSaved: false }))
+  const draft = await renderExpanded({ ...props, currentSaved: false })
   assert.match(draft, /Save the workspace commander/)
   assert.match(draft, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Open Commander in workspace")/)
   const cards = [...props.cards, { commander: { ...commander, id: 'two', name: 'Second' }, mode }]
-  const ordered = await renderToString(createSSRApp(ExpandedTray, { ...props, cards }))
+  const ordered = await renderExpanded({ ...props, cards })
   const disabled = label => new RegExp(`<button(?=[^>]*\\sdisabled(?:\\s|=|>))(?=[^>]*aria-label="${label}")[^>]*>`)
   assert.match(ordered, disabled('Move Commander left'))
   assert.doesNotMatch(ordered, disabled('Move Commander right'))
   assert.doesNotMatch(ordered, disabled('Move Second left'))
   assert.match(ordered, disabled('Move Second right'))
   assert.match(ordered, /aria-label="Remove Commander from deck"/)
-  const busy = await renderToString(createSSRApp(ExpandedTray, { ...props, cards, busy: true }))
+  const busy = await renderExpanded({ ...props, cards, busy: true })
   assert.match(busy, disabled('Move Commander right'))
   assert.match(busy, disabled('Remove Second from deck'))
 })

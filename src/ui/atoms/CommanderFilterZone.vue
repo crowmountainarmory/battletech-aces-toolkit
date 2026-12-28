@@ -14,6 +14,7 @@ const props = defineProps<{
   maxItems?: number
   hideHeading?: boolean
   appearance?: 'default' | 'light'
+  helpText?: string
 }>()
 const emit = defineEmits<{
   drop: [field: string, index: number, data: string]
@@ -22,7 +23,7 @@ const emit = defineEmits<{
   addSelected: [field: string]
 }>()
 const controlsOnRight = ref<number | null>(null)
-const filterHelpText = `Drop combat filters here`
+const filterHelpText = props.helpText ?? 'Drop combat filters here'
 
 function displayItem(value: string): string | RuleFilterDto {
   return props.filters.find((filter) => filter.id === value)

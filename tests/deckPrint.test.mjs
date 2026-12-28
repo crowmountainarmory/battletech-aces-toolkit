@@ -11,6 +11,8 @@ let createActionCardDraft
 let overflowingPrintArea
 let CommanderDeckTray
 let ActionCardDeckTray
+let OrderCardDeckTray
+let DeckTray
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
@@ -20,6 +22,8 @@ before(async () => {
   ;({ overflowingPrintArea } = await server.ssrLoadModule('/src/ui/printOverflow.ts'))
   ;({ default: CommanderDeckTray } = await server.ssrLoadModule('/src/ui/organisms/CommanderDeckTray.vue'))
   ;({ default: ActionCardDeckTray } = await server.ssrLoadModule('/src/ui/organisms/ActionCardDeckTray.vue'))
+  ;({ default: OrderCardDeckTray } = await server.ssrLoadModule('/src/ui/organisms/OrderCardDeckTray.vue'))
+  ;({ default: DeckTray } = await server.ssrLoadModule('/src/ui/organisms/DeckTray.vue'))
 })
 
 after(async () => {
@@ -94,12 +98,33 @@ test('print preparation reports clipped card content instead of silently omittin
   assert.equal(overflowingPrintArea({ querySelectorAll: () => [field] }), null)
 })
 
-test('both deck trays expose printing only when the deck has saved cards', async () => {
-  for (const component of [CommanderDeckTray, ActionCardDeckTray]) {
+test('all deck trays expose printing only when the deck has saved cards', async () => {
+  for (const component of [CommanderDeckTray, ActionCardDeckTray, OrderCardDeckTray]) {
     const props = { cards: [], filters: [], currentId: '', currentSaved: true, busy: false, portraits: {} }
     const empty = await renderToString(createSSRApp(component, { ...props, canPrint: false }))
     const available = await renderToString(createSSRApp(component, { ...props, canPrint: true }))
     assert.match(empty, /<button[^>]*\sdisabled(?=[\s=>])[^>]*>Print deck \/ Save PDF<\/button>/)
     assert.match(available, /<button(?![^>]*\sdisabled(?:\s|=|>))[^>]*>Print deck \/ Save PDF<\/button>/)
+  }
+})
+
+test('Order Card tray exposes selection, reordering and removal through the shared tray', async () => {
+  const setup = DeckTray.setup
+  DeckTray.setup = (props, context) => {
+    const state = setup(props, context)
+    state.expanded.value = true
+    return state
+  }
+  try {
+    const html = await renderToString(createSSRApp(OrderCardDeckTray, {
+      cards: [{ id: 'one', name: 'Advance', orderNumber: 4 }, { id: 'two', name: 'Hold', orderNumber: 7 }],
+      currentId: 'one', busy: false, canPrint: true,
+    }))
+    assert.match(html, /aria-label="Open 004 Advance in workspace" aria-pressed="true"/)
+    assert.match(html, /aria-label="Move 007 Hold left"/)
+    assert.match(html, /aria-label="Remove 007 Hold from deck"/)
+    assert.match(html, /aria-expanded="true"/)
+  } finally {
+    DeckTray.setup = setup
   }
 })

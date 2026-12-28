@@ -3,6 +3,7 @@ import type { DeckPrintPage } from '../../application/deckPrint'
 import type { RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import ActionCardTemplate from './ActionCardTemplate.vue'
 import CommanderCardTemplate from './CommanderCardTemplate.vue'
+import OrderCardTemplate from './OrderCardTemplate.vue'
 
 defineProps<{
   pages: DeckPrintPage[]
@@ -13,7 +14,7 @@ defineProps<{
 
 <template>
   <div class="deck-print-root">
-    <section v-for="(page, pageIndex) in pages" :key="pageIndex" class="deck-print-page" :aria-label="page.kind === 'commander' ? 'Commander cards print page' : `${page.role} Action Cards print page`">
+    <section v-for="(page, pageIndex) in pages" :key="pageIndex" class="deck-print-page" :aria-label="page.kind === 'commander' ? 'Commander cards print page' : page.kind === 'order' ? 'Order Cards print page' : `${page.role} Action Cards print page`">
       <div v-if="page.kind === 'commander'" class="deck-print-commanders">
         <template v-for="side in (['front', 'back'] as const)" :key="side">
           <div v-for="(card, index) in page.cards" :key="card.commander.id" class="deck-print-commander" :style="{ gridColumn: index + 1, gridRow: side === 'front' ? 1 : 2 }">
@@ -21,10 +22,17 @@ defineProps<{
           </div>
         </template>
       </div>
-      <div v-else class="deck-print-actions">
+      <div v-else-if="page.kind === 'action'" class="deck-print-actions">
         <template v-for="card in page.cards" :key="card.actionCard.id">
           <div v-for="side in (['movement', 'combat'] as const)" :key="side" class="deck-print-action">
             <ActionCardTemplate :details="card" :filters="filters" :selected-filter="null" :print-side="side" />
+          </div>
+        </template>
+      </div>
+      <div v-else class="deck-print-orders">
+        <template v-for="(card, index) in page.cards" :key="card.id">
+          <div v-for="side in (['front', 'back'] as const)" :key="side" class="deck-print-order" :style="{ gridColumn: side === 'front' ? 1 : 2, gridRow: index + 1 }">
+            <OrderCardTemplate :card="card" :filters="filters" :selected-filter="null" :print-side="side" />
           </div>
         </template>
       </div>
@@ -71,6 +79,19 @@ defineProps<{
   grid-template-columns: repeat(2, 3.5in);
   grid-auto-rows: 2.5in;
   gap: 0.125in;
+}
+
+.deck-print-orders {
+  display: grid;
+  grid-template-columns: repeat(2, 3.5in);
+  grid-template-rows: repeat(4, 2.5in);
+  gap: 0.125in;
+}
+
+.deck-print-order {
+  width: 672px;
+  height: 480px;
+  zoom: 0.5;
 }
 
 .deck-print-commander {
