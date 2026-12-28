@@ -23,14 +23,14 @@ function transactionToPromise(transaction: IDBTransaction): Promise<void> {
   })
 }
 
-function createCommander(example = false, previous?: DeckCommander): DeckCommander {
+function createCommander(previous?: DeckCommander): DeckCommander {
   const timestamp = new Date().toISOString()
   const portrait = cloneCommanderPortrait(previous?.commander.portrait)
   const commander: CommanderCardDto = {
     id: crypto.randomUUID(),
     type: 'commander',
-    name: previous ? previous.commander.name : (example ? 'Company Leader' : ''),
-    faction: previous ? previous.commander.faction : (example ? 'Company Name' : ''),
+    name: previous ? previous.commander.name : 'Company Leader',
+    faction: previous ? previous.commander.faction : 'Company Name',
     ...(portrait ? { portrait } : {}),
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -39,15 +39,15 @@ function createCommander(example = false, previous?: DeckCommander): DeckCommand
     id: crypto.randomUUID(),
     commanderCardId: commander.id,
     mode: previous ? nextCommanderMode(previous.mode.mode) : 'A',
-    orders: example ? ['Advance', 'Engage', 'Coordinate'] : [],
-    redTargetFilters: example ? ['Highest Armor', 'Objective'] : [],
-    yellowTargetFilters: example ? ['Lowest TMM', 'Lowest Armor'] : [],
-    blueTargetFilters: example ? ['Highest PV', 'Red Command List'] : [],
-    supportOrders: example ? ['Air Support', 'Medevac', 'Override'] : [],
-    emplacementTargetFilters: example ? ['Objective', 'Rear Armor'] : [],
-    artilleryTargetFilters: example ? ['Highest Structure', 'Lowest Armor'] : [],
-    bspCardTargetFilters: example ? ['Can destroy target', 'Highest Armor Lost'] : [],
-    strategyDecisions: example ? ['Prioritize mobility', 'Coordinate with artillery', 'Protect command line'] : [],
+    orders: [],
+    redTargetFilters: [],
+    yellowTargetFilters: [],
+    blueTargetFilters: [],
+    supportOrders: [],
+    emplacementTargetFilters: [],
+    artilleryTargetFilters: [],
+    bspCardTargetFilters: [],
+    strategyDecisions: [],
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -114,7 +114,7 @@ export async function getOrCreateDeckCommander(deckId: string): Promise<DeckComm
   return withDeckTransaction(deckId, 'readwrite', async (deck, transaction) => {
     const id = deck.workspaceCommanderCardId ?? deck.commanderCardId
     if (id) return readCommander(transaction, id)
-    const result = createCommander(true)
+    const result = createCommander()
     transaction.objectStore(objectStoreNames.commanderCards).add(result.commander)
     transaction.objectStore(objectStoreNames.commanderModes).add(result.mode)
     transaction.objectStore(objectStoreNames.decks).put({
@@ -202,7 +202,7 @@ export async function changeWorkspaceCommander(deckId: string, commanderId?: str
       result = await readCommander(transaction, commanderId)
     } else {
       const previous = currentId ? await readCommander(transaction, currentId) : undefined
-      result = createCommander(false, previous)
+      result = createCommander(previous)
       transaction.objectStore(objectStoreNames.commanderCards).add(result.commander)
       transaction.objectStore(objectStoreNames.commanderModes).add(result.mode)
     }
