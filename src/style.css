@@ -44,6 +44,11 @@ textarea,
   cursor: text;
 }
 
+input:focus::placeholder,
+textarea:focus::placeholder {
+  opacity: 0;
+}
+
 a {
   color: inherit;
 }

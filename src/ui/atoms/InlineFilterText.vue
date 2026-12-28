@@ -270,7 +270,7 @@ watch(() => [props.text, props.segments] as const, ([text, segments]) => {
   overflow-wrap: anywhere;
 }
 
-.inline-filter-text[data-placeholder]::before {
+.inline-filter-text[data-placeholder]:not(:focus)::before {
   content: attr(data-placeholder);
   color: #94a3b8;
   pointer-events: none;

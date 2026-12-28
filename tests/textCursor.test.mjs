@@ -23,3 +23,11 @@ test('text-entry controls use the text cursor without affecting other inputs', a
   }
   assert.ok(!selectors.includes('input'), 'Non-text inputs should retain their cursor')
 })
+
+test('empty text field placeholders are hidden while focused', async () => {
+  const component = await readFile(new URL('../src/ui/atoms/InlineFilterText.vue', import.meta.url), 'utf8')
+  assert.match(component, /\.inline-filter-text\[data-placeholder\]:not\(:focus\)::before\s*\{/)
+
+  const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  assert.match(css, /input:focus::placeholder,\s*textarea:focus::placeholder\s*\{\s*opacity:\s*0;\s*\}/)
+})
