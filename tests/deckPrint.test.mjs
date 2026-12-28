@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { createSSRApp } from 'vue'
 import { renderToString } from '@vue/server-renderer'
@@ -86,6 +87,24 @@ test('print output contains both faces of each saved Action Card without editor 
   assert.match(html, /value="001" aria-label="Movement order number"/)
   assert.match(html, /value="007" aria-label="Combat order number"/)
   assert.doesNotMatch(html, /Available filters/)
+})
+
+test('Action Card print gradients use a separate layer without overriding solid backgrounds', async () => {
+  const component = await readFile(new URL('../src/ui/organisms/DeckPrint.vue', import.meta.url), 'utf8')
+  const printCell = component.match(/\.deck-print-action\s*\{([^}]+)\}/)?.[1]
+  const gradientFace = component.match(/\.deck-print-root \.action-card-face\.bg-gradient-to-b\s*\{([^}]+)\}/)?.[1]
+  const gradientLayer = component.match(/\.deck-print-root \.action-card-face\.bg-gradient-to-b::before\s*\{([^}]+)\}/)?.[1]
+
+  assert.ok(printCell, 'Action Card print cell styles should exist')
+  assert.match(printCell, /\bzoom:\s*0\.5\s*;/)
+  assert.doesNotMatch(printCell, /\btransform\s*:/)
+  assert.ok(gradientFace, 'Gradient faces should have an isolated print layer')
+  assert.match(gradientFace, /background-image:\s*none\s*;/)
+  assert.match(gradientFace, /isolation:\s*isolate\s*;/)
+  assert.ok(gradientLayer, 'The isolated print layer should be present')
+  assert.match(gradientLayer, /--tw-gradient-stops:\s*inherit\s*;/)
+  assert.match(gradientLayer, /background-image:\s*linear-gradient\(var\(--tw-gradient-stops\)\)/)
+  assert.doesNotMatch(component, /\.action-card-face\[aria-label="(?:Movement|Combat) side"\]/)
 })
 
 test('print preparation reports clipped card content instead of silently omitting it', () => {
