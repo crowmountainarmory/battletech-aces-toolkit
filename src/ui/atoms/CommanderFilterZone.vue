@@ -57,7 +57,7 @@ function positionControls(event: Event, index: number): void {
 
 <template>
   <section
-    class="min-w-0 rounded-lg border p-1 border-violet-300/20 bg-white opacity-80"
+    class="relative min-w-0 rounded-lg border p-1 border-violet-300/20 bg-white opacity-80 hover:z-10 focus-within:z-20!"
     :aria-label="`${label} filters`"
     @dragover.prevent
     @drop.prevent="drop($event, items.length)"
