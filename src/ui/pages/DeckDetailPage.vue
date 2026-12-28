@@ -5,6 +5,7 @@ import { insertCommanderFilter, moveCommanderFilter, parseFilterDrag } from '../
 import type { CommanderFilterField } from '../../application/commanderFilters'
 import { createDebouncedSave } from '../../application/debouncedSave'
 import { createCustomFilter } from '../../application/customMovementFilters'
+import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import { snapshotCommanderMode, snapshotInlineSegments } from '../../application/inlineText'
 import { buildDeckPrintPages } from '../../application/deckPrint'
 import type { DeckPrintPage } from '../../application/deckPrint'
@@ -125,8 +126,8 @@ const currentSaved = computed(() => savedCommanders.value.some((card) => card.co
 const currentActionSaved = computed(() => !actionCard.value || savedActionCards.value.some((card) => card.actionCard.id === actionCard.value?.actionCard.id))
 const canPrint = computed(() => savedCommanders.value.length + savedActionCards.value.length + savedOrderCards.value.length > 0)
 
-async function createCustomFilterRecord(type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]): Promise<void> {
-  const filter = createCustomFilter(type, name, parts)
+async function createCustomFilterRecord(type: RuleFilterType, name: string, parts: CustomMovementFilterPart[], group?: RuleFilterGroup): Promise<void> {
+  const filter = createCustomFilter(type, name, parts, undefined, undefined, group)
   await saveCustomFilter(filter)
   filters.value = [...filters.value, filter].sort((left, right) => left.label.localeCompare(right.label))
   selectedFilterId.value = filter.id

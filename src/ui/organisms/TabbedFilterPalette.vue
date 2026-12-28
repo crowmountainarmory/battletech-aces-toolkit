@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useId } from 'vue'
 import type { CustomMovementFilterPart, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
+import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import FilterPalette from './FilterPalette.vue'
 import CustomMovementFilterEditor from './CustomMovementFilterEditor.vue'
 
@@ -13,7 +14,7 @@ const props = withDefaults(defineProps<{
   allowedTypes?: RuleFilterType[]
   defaultType?: RuleFilterType
   allowCustom?: boolean
-  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]) => Promise<void>
+  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[], group?: RuleFilterGroup) => Promise<void>
 }>(), {
   label: 'Filter type',
   allowedTypes: () => ['combat'],
@@ -112,7 +113,7 @@ function selectFilter(id: string): void {
         <template v-for="type in customTypes" :key="type">
           <div v-if="editingCustom[type] || filterType === type" v-show="filterType === type">
             <button v-if="!editingCustom[type]" type="button" :disabled="disabled" class="mt-2 rounded-lg border border-amber-300/40 bg-amber-700 px-3 py-2 text-sm text-amber-100 disabled:opacity-50" @click="editingCustom[type] = true">Create custom {{ type }} filter</button>
-            <CustomMovementFilterEditor v-else-if="saveCustom" :type="type" :filters="filters" :save="(name, parts) => saveCustom!(type, name, parts)" @close="editingCustom[type] = false" />
+            <CustomMovementFilterEditor v-else-if="saveCustom" :type="type" :filters="filters" :save="(name, parts, group) => saveCustom!(type, name, parts, group)" @close="editingCustom[type] = false" />
           </div>
         </template>
       </FilterPalette>

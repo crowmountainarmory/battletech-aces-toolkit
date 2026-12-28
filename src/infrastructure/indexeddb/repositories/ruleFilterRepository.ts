@@ -40,7 +40,7 @@ export async function listRuleFiltersByType(type: RuleFilterType): Promise<RuleF
 
 export async function saveCustomFilter(filter: RuleFilterDto): Promise<void> {
   if (!filter.customParts) throw new Error('Only custom filters can be saved here.')
-  const record = createCustomFilter(filter.type, filter.label, filter.customParts, filter.id, filter.createdAt)
+  const record = createCustomFilter(filter.type, filter.label, filter.customParts, filter.id, filter.createdAt, filter.group)
   const database = await openToolkitDatabase()
   try {
     const transaction = database.transaction(objectStoreNames.ruleFilters, 'readwrite')
