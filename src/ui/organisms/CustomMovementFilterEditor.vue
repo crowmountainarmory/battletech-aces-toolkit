@@ -5,16 +5,19 @@ import { filterDragType, parseFilterDrag } from '../../application/commanderFilt
 import { acesIconNames } from '../../infrastructure/indexeddb/dto/acesIcon'
 import type { AcesIconName } from '../../infrastructure/indexeddb/dto/acesIcon'
 import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
+import { ruleFilterGroups } from '../../application/ruleFilterGroups'
+import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import RuleFilterItem from '../atoms/RuleFilterItem.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 
 const props = defineProps<{
   type: RuleFilterType
   filters: RuleFilterDto[]
-  save: (name: string, parts: CustomMovementFilterPart[]) => Promise<void>
+  save: (name: string, parts: CustomMovementFilterPart[], group?: RuleFilterGroup) => Promise<void>
 }>()
 const emit = defineEmits<{ close: [] }>()
 const name = ref('')
+const group = ref<RuleFilterGroup | ''>('')
 const editor = ref<InstanceType<typeof InlineFilterText> | null>(null)
 const text = ref('')
 const segments = ref<InlineTextSegment[]>([])
@@ -51,7 +54,7 @@ async function submit(): Promise<void> {
   saving.value = true
   error.value = ''
   try {
-    await props.save(name.value, inlineTextToCustomParts(segments.value))
+    await props.save(name.value, inlineTextToCustomParts(segments.value), group.value || undefined)
     emit('close')
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : `Unable to save the custom ${props.type} filter.`
@@ -66,6 +69,12 @@ async function submit(): Promise<void> {
     <h4 class="m-0 font-bold text-amber-100">Custom {{ type }} filter</h4>
     <label class="grid gap-1">Name
       <input v-model="name" :disabled="saving" class="min-w-0 rounded border border-violet-300/30 bg-slate-900 px-2 py-1" autocomplete="off" />
+    </label>
+    <label class="grid gap-1">Group
+      <select v-model="group" :disabled="saving" class="min-w-0 rounded border border-violet-300/30 bg-slate-900 px-2 py-1">
+        <option value="">Ungrouped</option>
+        <option v-for="option in ruleFilterGroups[type]" :key="option" :value="option">{{ option }}</option>
+      </select>
     </label>
     <p class="m-0 text-xs text-slate-300">Type text, optionally dragging icons or {{ type }} filters into it. Click an icon to insert it at the cursor.</p>
     <InlineFilterText

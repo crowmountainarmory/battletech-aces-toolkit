@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import { effectiveInlineText, snapshotInlineSegments } from '../../application/inlineText'
 import { insertRuleFilter, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
 import { resolveActionCardConditionFilter } from '../../application/actionCards'
@@ -15,7 +16,7 @@ const props = defineProps<{
   selectedFilter: RuleFilterDto | null
   printSide?: 'front' | 'back'
   busy?: boolean
-  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]) => Promise<void>
+  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[], group?: RuleFilterGroup) => Promise<void>
 }>()
 const emit = defineEmits<{
   update: [card: OrderCardDto]

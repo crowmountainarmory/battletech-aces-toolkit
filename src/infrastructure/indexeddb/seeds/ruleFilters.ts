@@ -1,8 +1,8 @@
 import type { RuleFilterDto, RuleFilterType } from '../dto/card'
 
-export type RuleFilterSeed = Pick<RuleFilterDto, 'type' | 'key' | 'label' | 'description' | 'iconName'>
+export type RuleFilterSeed = Pick<RuleFilterDto, 'type' | 'key' | 'label' | 'description' | 'iconName'> & Required<Pick<RuleFilterDto, 'group'>>
 
-export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
+const ungroupedSeeds: Omit<RuleFilterSeed, 'group'>[] = [
   { type: 'combat', key: 'lowest-tmm', label: 'Lowest TMM', description: null, iconName: 'least' },
   { type: 'combat', key: 'highest-tmm', label: 'Highest TMM', description: null, iconName: 'most' },
   { type: 'combat', key: 'lowest-armor', label: 'Lowest Armor', description: null, iconName: 'least' },
@@ -33,6 +33,14 @@ export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
   { type: 'movement', key: 'range-24', label: 'Range 24"', description: null, iconName: 'range' },
 ]
 
+export const defaultRuleFilterSeeds: RuleFilterSeed[] = ungroupedSeeds.map((seed) => ({
+  ...seed,
+  group: seed.type === 'movement' ? 'Movement Range'
+    : seed.key.endsWith('-command-list') ? 'Combat Target'
+      : seed.key.startsWith('lowest-') || seed.key.startsWith('highest-') ? 'Combat Damage'
+        : 'Combat Other',
+}))
+
 export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
   const timestamp = new Date().toISOString()
 
@@ -43,6 +51,7 @@ export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
     label: seed.label,
     description: seed.description,
     iconName: seed.iconName,
+    group: seed.group,
     createdAt: timestamp,
     updatedAt: timestamp,
   }

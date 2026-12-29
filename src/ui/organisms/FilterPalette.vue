@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { filterDragType } from '../../application/commanderFilters'
+import { ruleFilterGroups } from '../../application/ruleFilterGroups'
 import type { FilterDrag } from '../../application/commanderFilters'
 import type { RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
 import RuleFilterItem from '../atoms/RuleFilterItem.vue'
@@ -12,6 +14,18 @@ const props = defineProps<{
   filterTypes?: RuleFilterType[]
 }>()
 const emit = defineEmits<{ select: [id: string]; drop: [data: string] }>()
+
+const groupedFilters = computed(() => {
+  const names: (string | undefined)[] = [...ruleFilterGroups.combat, ...ruleFilterGroups.movement]
+  for (const filter of props.filters) {
+    if (filter.group && !names.includes(filter.group)) names.push(filter.group)
+  }
+  names.push(undefined)
+  return names.map((name) => ({
+    name,
+    filters: props.filters.filter((filter) => filter.group === name),
+  })).filter((group) => group.filters.length > 0)
+})
 
 function canUseFilter(filter: RuleFilterDto): boolean {
   return (props.filterTypes ?? ['combat']).includes(filter.type)
@@ -40,8 +54,11 @@ function drop(event: DragEvent): void {
     <h3 class="m-0 text-base font-bold text-violet-50">Available filters</h3>
     <p class="mt-1 text-xs text-slate-300">{{ props.description ?? 'Drag a filter to a card, or select one and use a + button. Drag a card filter back here to remove it.' }}</p>
     <p v-if="props.filters.length === 0" class="text-sm text-slate-300">No filters available.</p>
-    <ul v-else class="m-0 flex max-h-[34rem] list-none flex-wrap content-start gap-1.5 overflow-y-auto p-0 pt-3">
-      <li v-for="filter in props.filters" :key="filter.id" class="max-w-full">
+    <div v-else class="max-h-[34rem] overflow-y-auto pt-3">
+      <section v-for="group in groupedFilters" :key="group.name ?? 'ungrouped'" class="mb-3">
+        <h4 class="m-0 mb-1 text-xs font-bold text-slate-300">{{ group.name ?? 'Ungrouped' }}</h4>
+        <ul class="m-0 flex list-none flex-wrap content-start gap-1.5 p-0">
+      <li v-for="filter in group.filters" :key="filter.id" class="max-w-full">
         <button
           type="button"
           :draggable="!props.disabled && canUseFilter(filter)"
@@ -56,7 +73,9 @@ function drop(event: DragEvent): void {
           <RuleFilterItem :item="filter" rule-filters />
         </button>
       </li>
-    </ul>
+        </ul>
+      </section>
+    </div>
     <slot />
   </section>
 </template>

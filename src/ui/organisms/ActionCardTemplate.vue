@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import { maxActionCardCombatFilters, maxActionCardMovementFilters, maxActionCardOverheatEntries, maxMovementTargetFilters, moveActionCardMovementFilter, resolveActionCardConditionFilter, updateActionCardOrderNumber, updateActionCardRole } from '../../application/actionCards'
 import { insertRuleFilter, maxCommanderGroupFilters, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { ActionCardDetailsDto, CustomMovementFilterPart, InlineTextSegment, MovementFilterDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
@@ -14,7 +15,7 @@ const props = defineProps<{
   selectedFilter: RuleFilterDto | null
   busy?: boolean
   printSide?: 'movement' | 'combat'
-  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[]) => Promise<void>
+  saveCustom?: (type: RuleFilterType, name: string, parts: CustomMovementFilterPart[], group?: RuleFilterGroup) => Promise<void>
 }>()
 const emit = defineEmits<{
   update: [details: ActionCardDetailsDto]

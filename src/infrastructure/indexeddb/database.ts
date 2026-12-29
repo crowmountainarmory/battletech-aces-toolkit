@@ -1,7 +1,8 @@
-import { defaultRuleFilterSeeds, stableRuleFilterId, toRuleFilterRecord } from './seeds/ruleFilters'
+import { defaultRuleFilterSeeds, toRuleFilterRecord } from './seeds/ruleFilters'
+import type { RuleFilterDto } from './dto/card'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 12
+const DATABASE_VERSION = 13
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -25,6 +26,22 @@ export function allowMultipleCombatFilterLinks(store: IDBObjectStore): void {
   if (!store.indexNames.contains('combatCardId') || !store.index('combatCardId').unique) return
   store.deleteIndex('combatCardId')
   store.createIndex('combatCardId', 'combatCardId', { unique: false })
+}
+
+export function migrateRuleFilter(record: RuleFilterDto, oldVersion: number): RuleFilterDto {
+  const seed = defaultRuleFilterSeeds.find((item) => item.type === record.type && item.key === record.key)
+  let updated = { ...record }
+  if (!Object.hasOwn(record, 'iconName')) updated.iconName = seed?.iconName ?? null
+  if (oldVersion < 5 && record.type === 'combat' && record.key === 'objective' && updated.iconName === null) {
+    updated.iconName = 'in_range'
+  }
+  if (oldVersion < 6 && record.type === 'combat' && updated.iconName === null) {
+    for (const color of ['red', 'yellow', 'blue'] as const) {
+      if (record.key === `${color}-command-list`) updated.iconName = color
+    }
+  }
+  if (seed && !record.customParts && record.group === undefined) updated.group = seed.group
+  return updated
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
@@ -187,13 +204,7 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
         const cursor = cursorRequest.result
         if (!cursor) return
 
-        const record = cursor.value
-        if (!Object.hasOwn(record, 'iconName')) {
-          const seed = defaultRuleFilterSeeds.find(
-            (item) => item.type === record.type && item.key === record.key,
-          )
-          cursor.update({ ...record, iconName: seed?.iconName ?? null })
-        }
+        cursor.update(migrateRuleFilter(cursor.value, event.oldVersion))
         cursor.continue()
       }
 
@@ -204,28 +215,6 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
         }
       }
 
-      if (event.oldVersion < 5) {
-        const objectiveRequest = ruleFilterStore.get(stableRuleFilterId('combat', 'objective'))
-        objectiveRequest.onsuccess = () => {
-          const objective = objectiveRequest.result
-          if (objective?.type === 'combat' && objective.key === 'objective' && objective.iconName === null) {
-            ruleFilterStore.put({ ...objective, iconName: 'in_range' })
-          }
-        }
-      }
-
-      if (event.oldVersion < 6) {
-        for (const color of ['red', 'yellow', 'blue'] as const) {
-          const key = `${color}-command-list`
-          const lookup = ruleFilterStore.get(stableRuleFilterId('combat', key))
-          lookup.onsuccess = () => {
-            const record = lookup.result
-            if (record?.type === 'combat' && record.key === key && record.iconName === null) {
-              ruleFilterStore.put({ ...record, iconName: color })
-            }
-          }
-        }
-      }
     }
   }
 

@@ -1,5 +1,7 @@
 import { acesIconNames } from '../infrastructure/indexeddb/dto/acesIcon'
 import type { CustomMovementFilterPart, InlineTextSegment, RuleFilterDto, RuleFilterType } from '../infrastructure/indexeddb/dto/card'
+import { ruleFilterGroups } from './ruleFilterGroups'
+import type { RuleFilterGroup } from './ruleFilterGroups'
 
 export function createCustomFilter(
   type: RuleFilterType,
@@ -7,8 +9,10 @@ export function createCustomFilter(
   parts: CustomMovementFilterPart[],
   id: string = crypto.randomUUID(),
   timestamp = new Date().toISOString(),
+  group?: RuleFilterGroup,
 ): RuleFilterDto {
   if (type !== 'movement' && type !== 'combat') throw new Error('A custom filter must be a movement or combat filter.')
+  if (group !== undefined && !(ruleFilterGroups[type] as readonly string[]).includes(group)) throw new Error(`Choose a valid ${type} filter group.`)
   const label = name.trim()
   if (!label) throw new Error(`Enter a name for the custom ${type} filter.`)
   if (parts.some((part) => typeof part.prefix !== 'string' || typeof part.postfix !== 'string'
@@ -25,6 +29,7 @@ export function createCustomFilter(
     label,
     description: null,
     iconName: null,
+    ...(group ? { group } : {}),
     customParts: parts.map((part) => ({ ...part })),
     createdAt: timestamp,
     updatedAt: timestamp,

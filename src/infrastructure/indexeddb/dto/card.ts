@@ -1,5 +1,6 @@
 import type { Uuid } from './deck'
 import type { AcesIconName } from './acesIcon'
+import type { RuleFilterGroup } from '../../../application/ruleFilterGroups'
 
 export type CardType = 'movement' | 'combat' | 'commander' | 'order'
 export type MovementProfile = string
@@ -140,6 +141,7 @@ export interface RuleFilterDto {
   label: string
   description: string | null
   iconName: AcesIconName | null
+  group?: RuleFilterGroup
   customParts?: CustomMovementFilterPart[]
   createdAt: string
   updatedAt: string
