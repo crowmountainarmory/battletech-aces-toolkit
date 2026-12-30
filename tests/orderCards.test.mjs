@@ -118,7 +118,7 @@ test('the movement filter drop zone fills the remaining filter section', async (
 test('Order Card targets accept both filter types while movement actions reject combat filters', async () => {
   const movement = { id: 'walk', type: 'movement', label: 'Walk' }
   const combat = { id: 'armor', type: 'combat', label: 'Armor' }
-  const props = { card: draft(), filters: [movement, combat], selectedFilter: combat }
+  const props = { card: draft(), filters: [movement, combat], selectedFilter: null }
   const emitted = []
   let editor
   await renderToString(createSSRApp({
@@ -135,10 +135,6 @@ test('Order Card targets accept both filter types while movement actions reject 
   }
   editor.dropFilter(targetField, 0, JSON.stringify({ kind: 'library', filterId: combat.id }))
   applyUpdate()
-  editor.addSelectedFilter(movementField)
-  assert.ok(emitted.some(([event, message]) => event === 'error' && /movement/i.test(message)))
-  assert.equal(emitted.some(([event]) => event === 'update'), false)
-  emitted.length = 0
   editor.dropFilter(movementField, 0, JSON.stringify({ kind: 'library', filterId: combat.id }))
   assert.ok(emitted.some(([event, message]) => event === 'error' && /movement/i.test(message)))
   assert.equal(emitted.some(([event]) => event === 'update'), false)
@@ -158,7 +154,7 @@ test('Order Card targets accept both filter types while movement actions reject 
   emitted.length = 0
   editor.removeMovementFilter(targetField, 1)
   applyUpdate()
-  editor.addSelectedFilter(targetField)
+  editor.dropFilter(targetField, 1, JSON.stringify({ kind: 'library', filterId: combat.id }))
   applyUpdate()
   assert.deepEqual(props.card.filters[0].targetFilterIds, ['walk', 'armor'])
 })

@@ -59,7 +59,7 @@ function drop(event: DragEvent): void {
 <template>
   <section aria-label="Available filters" class="min-w-0 rounded-2xl border border-violet-300/20 bg-white/5 p-4" @dragover="allowDrop" @drop.prevent="drop">
     <h3 class="m-0 text-base font-bold text-violet-50">Available filters</h3>
-    <p class="mt-1 text-xs text-slate-300">{{ props.description ?? 'Drag a filter to a card, or select one and use a + button. Drag a card filter back here to remove it.' }}</p>
+    <p class="mt-1 text-xs text-slate-300">{{ props.description ?? 'Drag a filter to a card. Drag a card filter back here to remove it.' }}</p>
     <p v-if="props.filters.length === 0" class="text-sm text-slate-300">No filters available.</p>
     <div v-else class="max-h-[34rem] overflow-y-auto pt-3">
       <section v-for="(group, groupIndex) in groupedFilters" :key="group.name" class="mb-3">

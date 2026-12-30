@@ -108,8 +108,7 @@ test('Action Card editor stacks exact landscape movement/combat faces and uses s
   assert.match(html, /aria-label="Combat side"/)
   assert.match(html, /from-\[#8b5e3c\] to-\[#49301f\]/)
   assert.match(html, /from-\[#7f1d1d\] to-\[#2a0f12\]/)
-  assert.match(html, /aspect-\[7\/5\]/)
-  assert.match(html, /class="action-card-face aspect-\[7\/5\] flex w-full max-w-4xl flex-col/)
+  assert.equal((html.match(/class="action-card-face aspect-7\/5 [^"]*max-w-2xl flex-col/g) ?? []).length, 2)
   assert.match(html, /class="flex min-h-0 min-w-0 flex-1 flex-nowrap gap-2"/)
   assert.equal((html.match(/class="movement-filter-card relative flex min-h-0 min-w-0 flex-1"/g) ?? []).length, 3)
   assert.ok(html.indexOf('aria-label="Movement side"') < html.indexOf('aria-label="Combat side"'))
@@ -118,14 +117,14 @@ test('Action Card editor stacks exact landscape movement/combat faces and uses s
   assert.equal((html.match(/aria-label="Combat side role"/g) ?? []).length, 1)
   assert.ok(html.indexOf('aria-label="Movement side role"') < html.indexOf('>Movement</p>'))
   assert.ok(html.indexOf('aria-label="Combat side role"') < html.indexOf('>Combat</p>'))
-  for (const side of ['Movement', 'Combat']) {
-    assert.match(html, new RegExp(`<input[^>]*aria-label="${side} side role"[^>]*class="[^"]*!text-\\[2rem\\]`))
+  for (const [side, size] of [['Movement', 'text-4xl!'], ['Combat', '!text-\\[2rem\\]']]) {
+    assert.match(html, new RegExp(`<input[^>]*aria-label="${side} side role"[^>]*class="[^"]*${size}`))
     assert.match(html, new RegExp(`<p class="[^"]*pl-8[^"]*"[^>]*>${side}</p>`))
   }
   assert.equal((html.match(/aria-label="(?:Movement|Combat) order number"/g) ?? []).length, 2)
   assert.equal((html.match(/value="001"/g) ?? []).length, 2)
-  assert.equal((html.match(/!text-5xl/g) ?? []).length, 2)
-  assert.equal((html.match(/w-\[7\.5rem\]/g) ?? []).length, 2)
+  assert.equal((html.match(/text-5xl!/g) ?? []).length, 2)
+  assert.equal((html.match(/ w-30 /g) ?? []).length, 2)
   assert.doesNotMatch(html, />1–4 filters<\/span>/)
   assert.equal((html.match(/value="Brawler"/g) ?? []).length, 2)
   assert.doesNotMatch(html, /Action Card role/)
@@ -133,13 +132,12 @@ test('Action Card editor stacks exact landscape movement/combat faces and uses s
   assert.equal((html.match(/aria-label="(?:aggressive|balanced|cautious) target filters"/g) ?? []).length, 3)
   assert.doesNotMatch(html, />Ground<\/option>/)
   assert.doesNotMatch(html, /<h4[^>]*>(?:aggressive|balanced|cautious)<\/h4>/)
-  assert.equal((html.match(/bg-\[#e6c9a5\]/g) ?? []).length, 6)
   assert.doesNotMatch(html, />Target filter<\/h4>/)
   assert.match(html, /flex min-h-0 flex-1 flex-col/)
-  assert.match(html, /bg-white\/35 text-black/)
   assert.equal((html.match(/placeholder="Movement filter name"/g) ?? []).length, 3)
-  assert.equal((html.match(/role="textbox"[^>]*aria-label="(?:aggressive|balanced|cautious) condition"/g) ?? []).length, 3)
-  assert.equal((html.match(/aria-placeholder="Add condition"/g) ?? []).length, 3)
+  assert.equal((html.match(/role="textbox"[^>]*aria-label="(?:aggressive|balanced) condition"/g) ?? []).length, 2)
+  assert.equal((html.match(/aria-placeholder="Add condition"/g) ?? []).length, 2)
+  assert.doesNotMatch(html, /aria-label="cautious condition"/)
   assert.doesNotMatch(html, />Condition<\/span>/)
   assert.doesNotMatch(html, /placeholder="Filter label"/)
   assert.doesNotMatch(html, />Label\s*<input/)
@@ -155,7 +153,9 @@ test('Action Card editor stacks exact landscape movement/combat faces and uses s
   assert.doesNotMatch(html, /<label[^>]*>Profile/)
   for (const profile of ['aggressive', 'balanced', 'cautious']) {
     assert.match(html, new RegExp(`aria-label="${profile} filters"`))
-    assert.ok(html.indexOf(`aria-label="${profile} condition"`) < html.indexOf(`aria-label="${profile} filters"`))
+    if (profile !== 'cautious') {
+      assert.ok(html.indexOf(`aria-label="${profile} condition"`) < html.indexOf(`aria-label="${profile} filters"`))
+    }
   }
   assert.match(html, /aria-label="Move aggressive filter left"/)
   assert.match(html, /aria-label="Move aggressive filter right"/)
@@ -194,17 +194,6 @@ test('combat filter occupies the left half above the bottom overheat section', a
   assert.match(combat, /<div class="mt-3 shrink-0 rounded-xl[^"]*"[^>]*><section[^>]*><div[^>]*><h4[^>]*>Overheat<\/h4>/)
 })
 
-test('target filter zones use light styling without a heading and retain add controls', async () => {
-  const details = draft()
-  details.movementFilters[0].targetFilterIds = ['armor']
-  const html = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
-
-  assert.match(html, /<section class="[^"]*bg-\[#e6c9a5\][^"]*" aria-label="aggressive target filters"/)
-  assert.doesNotMatch(html, />Target filter<\/h4>/)
-  assert.match(html, /aria-label="Add selected filter to aggressive target"/)
-  assert.match(html, /bg-white\/35 text-black/)
-})
-
 test('movement target zones accept combat filters and reject movement filters', async () => {
   const second = { ...filters[0], id: 'armor-2' }
   const third = { ...filters[0], id: 'armor-3' }
@@ -219,7 +208,7 @@ test('movement target zones accept combat filters and reject movement filters', 
   }))
 
   const target = `target:${props.details.movementFilters[0].id}`
-  editor.addSelectedFilter(target)
+  editor.dropFilter(target, 0, JSON.stringify({ kind: 'library', filterId: 'armor' }))
   props.details = emitted.find(([event]) => event === 'update')[1]
   assert.deepEqual(props.details.movementFilters[0].targetFilterIds, ['armor'])
   assert.deepEqual(editor.groupItems(target), ['armor'])
@@ -303,7 +292,7 @@ test('combat group accepts up to five combat filters, reorders and removes them'
   }))
   const field = props.details.combatCard.id
   const lastUpdate = () => emitted.filter(([event]) => event === 'update').at(-1)[1]
-  editor.addSelectedFilter(field)
+  editor.dropFilter(field, 0, JSON.stringify({ kind: 'library', filterId: 'armor' }))
   props.details = lastUpdate()
   for (const [index, extraFilter] of extra.slice(0, 4).entries()) {
     editor.dropFilter(field, index + 1, JSON.stringify({ kind: 'library', filterId: extraFilter.id }))
@@ -323,17 +312,6 @@ test('combat group accepts up to five combat filters, reorders and removes them'
   emitted.length = 0
   editor.removeFilter(field, 0)
   assert.deepEqual(lastUpdate().combatFilterIds, ['armor', 'armor-2', 'armor-3', 'armor-4'])
-})
-
-test('combat filter zone shows an add control until five filters are present', async () => {
-  const details = draft()
-  details.combatFilterIds = ['armor']
-  const open = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
-  assert.doesNotMatch(open, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Combat filter")/)
-  details.combatFilterIds = ['armor', 'a2', 'a3', 'a4', 'a5']
-  const full = await renderToString(createSSRApp(ActionCardTemplate, { details, filters, selectedFilter: filters[0] }))
-  assert.match(full, /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Combat filter")/)
-  assert.match(full, /title="Maximum of 5 filters"/)
 })
 
 test('movement and overheat add controls enforce their four-entry limits', async () => {

@@ -18,7 +18,7 @@ defineProps<{
       <div v-if="page.kind === 'commander'" class="deck-print-commanders">
         <template v-for="side in (['front', 'back'] as const)" :key="side">
           <div v-for="(card, index) in page.cards" :key="card.commander.id" class="deck-print-commander" :style="{ gridColumn: index + 1, gridRow: side === 'front' ? 1 : 2 }">
-            <CommanderCardTemplate :commander="card.commander" :mode="card.mode" :filters="filters" :selected-filter="null" :photo-src="portraits[card.commander.id]" :print-side="side" />
+            <CommanderCardTemplate :commander="card.commander" :mode="card.mode" :filters="filters" :photo-src="portraits[card.commander.id]" :print-side="side" />
           </div>
         </template>
       </div>

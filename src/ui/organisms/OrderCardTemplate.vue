@@ -193,32 +193,6 @@ function moveMovementFilter(field: string, sourceIndex: number, targetIndex: num
   }
 }
 
-function addSelectedFilter(field: string): void {
-  if (!fields.value.includes(field)) {
-    emit('error', 'The filter target is unavailable.')
-    return
-  }
-  if (!props.selectedFilter || (!field.startsWith('target:') && props.selectedFilter.type !== 'movement')) {
-    emit('error', field.startsWith('target:') ? 'Select an available filter first.' : 'Select an available movement filter first.')
-    return
-  }
-  try {
-    const groups = Object.fromEntries(fields.value.map((id) => [id, groupItems(id)]))
-    updateGroups({
-      ...groups,
-      [field]: insertRuleFilter(
-        groups[field] ?? [],
-        (groups[field] ?? []).length,
-        props.selectedFilter.id,
-        groupLimit(field),
-      ),
-    })
-    emit('error', '')
-  } catch (error) {
-    emit('error', error instanceof Error ? error.message : 'Unable to add the movement filter.')
-  }
-}
-
 function dropFilterOnPalette(data: string): void {
   const drag = parseFilterDrag(data, fields.value)
   if (!drag || drag.kind === 'library') return
@@ -353,15 +327,12 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :field="targetField(filter.id)"
               :items="filter.targetFilterIds ?? []"
               :filters="filters"
-              :selected-filter="selectedFilter"
-              :max-items="maxOrderCardTargetFilters"
               hide-heading
               appearance="light"
               placeholder="Drag and drop up to two target filters here"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"
-              @add-selected="addSelectedFilter"
             />
             <FilterZone
               :label="filter.name || `Filter ${index + 1}`"
@@ -369,15 +340,12 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :field="fieldFor(filter.id)"
               :items="filter.movementFilterIds"
               :filters="filters"
-              :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
-              :max-items="maxOrderCardMovementFilters"
               hide-heading
               appearance="light"
               placeholder="Drag and drop movement filters here"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"
-              @add-selected="addSelectedFilter"
             />
           </fieldset>
       </div>

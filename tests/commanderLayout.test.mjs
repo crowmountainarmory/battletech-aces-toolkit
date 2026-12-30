@@ -57,7 +57,6 @@ function cardProps() {
       strategyDecisions: [],
     },
     filters: [],
-    selectedFilter: null,
   }
 }
 
@@ -122,9 +121,7 @@ test('commander filter groups render custom movement filter icon chains', async 
   props.filters = [{ id: 'custom', type: 'movement', label: 'Custom chain', iconName: null, customParts: [
     { prefix: 'Near ', iconName: 'in_range', postfix: ' target' },
   ] }]
-  props.selectedFilter = props.filters[0]
   const html = await renderToString(createSSRApp(CommanderCardTemplate, props))
-  assert.match(html, /aria-label="Add selected filter to Red"/)
   assert.match(html, /aria-label="Custom chain"/)
   assert.match(html, /Near .*in_range.* target/)
 })
@@ -214,7 +211,7 @@ test('a provided commander photo replaces the placeholder on the front', async (
 })
 
 test('filter zone headers accept slot content and retain a text fallback', async () => {
-  const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [], selectedFilter: null }
+  const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [] }
   const fallback = (await renderToString(createSSRApp(FilterZone, props))).replaceAll(/<!--\[-->|<!--\]-->/g, '')
   const custom = (await renderToString(createSSRApp({
     render: () => h(FilterZone, props, { header: () => h('span', 'Custom header') }),
@@ -225,7 +222,7 @@ test('filter zone headers accept slot content and retain a text fallback', async
 })
 
 test('empty filter zones show a default or provided placeholder', async () => {
-  const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [], selectedFilter: null }
+  const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [] }
   const fallback = await renderToString(createSSRApp(FilterZone, props))
   const custom = await renderToString(createSSRApp(FilterZone, { ...props, placeholder: 'Custom placeholder' }))
   assert.match(fallback, />Drag and drop filters here<\/p>/)
@@ -234,22 +231,11 @@ test('empty filter zones show a default or provided placeholder', async () => {
 
 test('active filter zones stack their controls above neighboring zones', async () => {
   const html = await renderToString(createSSRApp(FilterZone, {
-    label: 'Movement', field: 'movement', items: ['First', 'Second'], filters: [], selectedFilter: null,
+    label: 'Movement', field: 'movement', items: ['First', 'Second'], filters: [],
   }))
 
   assert.match(html, /<section class="[^"]*\brelative\b[^"]*hover:z-10[^"]*focus-within:z-20![^"]*" aria-label="Movement filters"/)
   assert.match(html, /data-filter-controls[^>]*group-hover:opacity-100[^>]*group-focus-within:opacity-100/)
-})
-
-test('filter additions remain available for five entries and stop at six', async () => {
-  const props = { label: 'Red', field: 'redTargetFilters', filters: [], selectedFilter: { id: 'test', label: 'Test', iconName: null } }
-  const render = items => renderToString(createSSRApp(FilterZone, { ...props, items }))
-  const five = await render(['a', 'b', 'c', 'd', 'e'])
-  const six = await render(['a', 'b', 'c', 'd', 'e', 'f'])
-  const disabledAdd = /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Red")[^>]*>/
-  assert.doesNotMatch(five, disabledAdd)
-  assert.match(six, disabledAdd)
-  assert.match(six, /Maximum of six filters/)
 })
 
 test('filter palette accepts filter drags and forwards their payload', async () => {

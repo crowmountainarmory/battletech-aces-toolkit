@@ -15,7 +15,6 @@ const props = defineProps<{
   commander: CommanderCardDto
   mode: CommanderModeDto
   filters: RuleFilterDto[]
-  selectedFilter: RuleFilterDto | null
   photoSrc?: string
   printSide?: 'front' | 'back'
 }>()
@@ -25,7 +24,6 @@ const emit = defineEmits<{
   drop: [field: CommanderFilterField, index: number, data: string]
   remove: [field: CommanderFilterField, index: number]
   move: [field: CommanderFilterField, sourceIndex: number, targetIndex: number]
-  addSelected: [field: CommanderFilterField]
   error: [message: string]
   choosePortrait: [aspect: number]
 }>()
@@ -148,13 +146,11 @@ function choosePortrait(event: MouseEvent): void {
           :field="group.field"
           :items="mode[group.field]"
           :filters="filters"
-          :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
           placeholder="Drag and drop combat filters here"
           :class="{ 'min-h-50.5': side.name === 'Front' }"
           @drop="(_, index, data) => emit('drop', group.field, index, data)"
           @remove="(_, index) => emit('remove', group.field, index)"
           @move="(_, source, target) => emit('move', group.field, source, target)"
-          @add-selected="emit('addSelected', group.field)"
         >
           <template v-if="group.icon" #header>
             <img :src="group.icon" :alt="group.label" :title="group.label" class="mx-auto h-6 w-15 max-w-full" />

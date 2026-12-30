@@ -187,7 +187,7 @@ test('custom combat filters render on the combat face and carry into Overheat an
   const commander = await renderToString(createSSRApp(CommanderCardTemplate, {
     commander: { id: 'c', name: 'Cmdr', faction: '' },
     mode: { mode: 'A', orders: [], supportOrders: [], strategyDecisions: [], redTargetFilters: [filter.id, text.id], yellowTargetFilters: [], blueTargetFilters: [], emplacementTargetFilters: [], artilleryTargetFilters: [], bspCardTargetFilters: [] },
-    filters: [filter, text], selectedFilter: filter,
+    filters: [filter, text],
   }))
   assert.match(commander, /Closest .*target.* unit/)
   assert.match(commander, /Rear arc only/)

@@ -10,8 +10,6 @@ const props = withDefaults(defineProps<{
   field: string
   items: string[]
   filters: RuleFilterDto[]
-  selectedFilter: RuleFilterDto | null
-  maxItems?: number
   hideHeading?: boolean
   appearance?: 'default' | 'light'
   placeholder?: string
@@ -22,7 +20,6 @@ const emit = defineEmits<{
   drop: [field: string, index: number, data: string]
   remove: [field: string, index: number]
   move: [field: string, sourceIndex: number, targetIndex: number]
-  addSelected: [field: string]
 }>()
 const controlsOnRight = ref<number | null>(null)
 
@@ -63,9 +60,8 @@ function positionControls(event: Event, index: number): void {
     @dragover.prevent
     @drop.prevent="drop($event, items.length)"
   >
-    <div v-if="!hideHeading || selectedFilter" class="relative flex items-start justify-between gap-1">
+    <div v-if="!hideHeading" class="relative flex items-start justify-between gap-1">
       <h4
-        v-if="!hideHeading"
         class="m-0 min-w-0 break-words text-[0.8rem] font-semibold uppercase text-black"
         :class="[{ 'flex-1': $slots.header }]"
       ><slot name="header">{{ label }}</slot></h4>

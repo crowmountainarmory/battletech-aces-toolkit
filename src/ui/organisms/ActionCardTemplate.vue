@@ -197,29 +197,6 @@ function updateGroups(groups: Record<string, string[]>): void {
   emit('error', '')
 }
 
-function addSelectedFilter(field: string): void {
-  const type = groupType(field)
-  const filter = props.selectedFilter
-  if (!type || !filter || filter.type !== type) {
-    emit('error', `Select an available ${type ?? 'matching'} filter first.`)
-    return
-  }
-  try {
-    const groups = Object.fromEntries(filterGroupIds.value.map((id) => [id, groupItems(id)]))
-    updateGroups({
-      ...groups,
-      [field]: insertRuleFilter(
-        groups[field] ?? [],
-        (groups[field] ?? []).length,
-        filter.id,
-        groupLimit(field),
-      ),
-    })
-  } catch (error) {
-    emit('error', error instanceof Error ? error.message : 'Unable to add the filter.')
-  }
-}
-
 function dropFilter(field: string, index: number, data: string): void {
   const drag = parseFilterDrag(data, filterGroupIds.value)
   if (!drag) {
@@ -377,7 +354,7 @@ function isLastMovementFilter(index: number): boolean {
         default-type="combat"
         :allow-custom="!!saveCustom"
         :save-custom="saveCustom"
-        description="Drag a filter to a matching Action Card group, or select it and use +. Drag a card filter back here to remove it."
+        description="Drag a filter to a matching Action Card group, Drag a card filter back here to remove it."
         @select="emit('selectFilter', $event)"
         @drop="dropFilterOnPalette"
       />
@@ -486,15 +463,12 @@ function isLastMovementFilter(index: number): boolean {
                 :field="targetFilterField(filter.id)"
                 :items="groupItems(targetFilterField(filter.id))"
                 :filters="filters"
-                :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
-                :max-items="maxMovementTargetFilters"
                 hide-heading
                 appearance="light"
                 class="min-h-10 shrink-0"
                 @drop="dropFilter"
                 @remove="removeFilter"
                 @move="moveFilter"
-                @add-selected="addSelectedFilter"
               />
               <FilterZone
                 placeholder="Drag and drop movement filters here"
@@ -502,15 +476,12 @@ function isLastMovementFilter(index: number): boolean {
                 :field="filter.id"
                 :items="groupItems(filter.id)"
                 :filters="filters"
-                :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
-                :max-items="maxCommanderGroupFilters"
                 hide-heading
                 appearance="light"
                 class="flex min-h-0 flex-1 flex-col"
                 @drop="dropFilter"
                 @remove="removeFilter"
                 @move="moveFilter"
-                @add-selected="addSelectedFilter"
               />
             </fieldset>
           </div>
@@ -568,12 +539,9 @@ function isLastMovementFilter(index: number): boolean {
             :field="details.combatCard.id"
             :items="groupItems(details.combatCard.id)"
             :filters="filters"
-            :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
-            :max-items="maxActionCardCombatFilters"
             @drop="dropFilter"
             @remove="removeFilter"
             @move="moveFilter"
-            @add-selected="addSelectedFilter"
           />
         </div>
 
