@@ -390,7 +390,7 @@ export async function saveActionCard(input: ActionCardDetailsDto): Promise<Actio
           transaction.objectStore(objectStoreNames.ruleFilters)
             .get(targetFilterId) as IDBRequest<RuleFilterDto | undefined>,
         )
-        if (!target || (target.type !== 'movement' && !(target.type === 'combat' && oldTargets.includes(targetFilterId)))) {
+        if (!target || (target.type !== 'combat' && !(target.type === 'movement' && oldTargets.includes(targetFilterId)))) {
           throw new Error('The selected movement target filter is unavailable or has the wrong type.')
         }
       }

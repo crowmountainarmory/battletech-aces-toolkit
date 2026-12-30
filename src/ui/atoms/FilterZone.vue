@@ -5,7 +5,7 @@ import type { FilterDrag } from '../../application/commanderFilters'
 import type { RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
 import RuleFilterItem from './RuleFilterItem.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   label: string
   field: string
   items: string[]
@@ -14,8 +14,10 @@ const props = defineProps<{
   maxItems?: number
   hideHeading?: boolean
   appearance?: 'default' | 'light'
-  helpText?: string
-}>()
+  placeholder?: string
+}>(), {
+  placeholder: 'Drag and drop filters here',
+})
 const emit = defineEmits<{
   drop: [field: string, index: number, data: string]
   remove: [field: string, index: number]
@@ -23,7 +25,6 @@ const emit = defineEmits<{
   addSelected: [field: string]
 }>()
 const controlsOnRight = ref<number | null>(null)
-const filterHelpText = props.helpText ?? 'Drop combat filters here'
 
 function displayItem(value: string): string | RuleFilterDto {
   return props.filters.find((filter) => filter.id === value)
@@ -69,7 +70,7 @@ function positionControls(event: Event, index: number): void {
         :class="[{ 'flex-1': $slots.header }]"
       ><slot name="header">{{ label }}</slot></h4>
     </div>
-    <p v-if="items.length === 0" class="my-1 text-xs" :class="'text-slate-400'">{{ filterHelpText }}</p>
+    <p v-if="items.length === 0" class="my-1 text-xs" :class="'text-slate-400'">{{ placeholder }}</p>
     <ol v-else class="m-0 flex list-none flex-col items-start gap-1 p-0 pt-1">
       <li
         v-for="(item, index) in items"

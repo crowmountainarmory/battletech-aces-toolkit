@@ -24,18 +24,18 @@ const ungroupedSeeds: Omit<RuleFilterSeed, 'group'>[] = [
   { type: 'combat', key: 'red-command-list', label: 'Red Command List', description: null, iconName: 'red' },
   { type: 'combat', key: 'blue-command-list', label: 'Blue Command List', description: null, iconName: 'blue' },
   { type: 'combat', key: "hit-target's-rear", label: "Hit Target's Rear", description: null, iconName: null },
-  { type: 'movement', key: 'range-any', label: 'Range Any', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-nearest', label: 'Range Nearest', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-6', label: 'Range 6"', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-8', label: 'Range 8"', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-12', label: 'Range 12"', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-18', label: 'Range 18"', description: null, iconName: 'range' },
-  { type: 'movement', key: 'range-24', label: 'Range 24"', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-any', label: 'Range Any', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-nearest', label: 'Range Nearest', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-6', label: 'Range 6"', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-8', label: 'Range 8"', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-12', label: 'Range 12"', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-18', label: 'Range 18"', description: null, iconName: 'range' },
+  { type: 'combat', key: 'range-24', label: 'Range 24"', description: null, iconName: 'range' },
 ]
 
 export const defaultRuleFilterSeeds: RuleFilterSeed[] = ungroupedSeeds.map((seed) => ({
   ...seed,
-  group: seed.type === 'movement' ? 'Movement Range'
+  group: seed.key.startsWith('range-') ? 'Combat Range'
     : seed.key.endsWith('-command-list') ? 'Combat Target'
       : seed.key.startsWith('lowest-') || seed.key.startsWith('highest-') ? 'Combat Damage'
         : 'Combat Other',

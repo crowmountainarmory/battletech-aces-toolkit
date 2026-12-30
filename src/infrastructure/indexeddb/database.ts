@@ -1,8 +1,8 @@
 import { defaultRuleFilterSeeds, toRuleFilterRecord } from './seeds/ruleFilters'
-import type { RuleFilterDto } from './dto/card'
+import type { MovementFilterActionDto, OrderCardDto, RuleFilterDto } from './dto/card'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 13
+const DATABASE_VERSION = 14
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -28,9 +28,19 @@ export function allowMultipleCombatFilterLinks(store: IDBObjectStore): void {
   store.createIndex('combatCardId', 'combatCardId', { unique: false })
 }
 
+// Version 14 moved range filters from movement to combat, including custom filters in the old group.
+function isMovementRangeFilter(record: RuleFilterDto): boolean {
+  if (record.type !== 'movement') return false
+  if ((record.group as string | undefined) === 'Movement Range') return true
+  return !record.customParts
+    && defaultRuleFilterSeeds.some((seed) => seed.group === 'Combat Range' && seed.key === record.key)
+}
+
 export function migrateRuleFilter(record: RuleFilterDto, oldVersion: number): RuleFilterDto {
-  const seed = defaultRuleFilterSeeds.find((item) => item.type === record.type && item.key === record.key)
-  let updated = { ...record }
+  let updated: RuleFilterDto = oldVersion < 14 && isMovementRangeFilter(record)
+    ? { ...record, type: 'combat', group: 'Combat Range' }
+    : { ...record }
+  const seed = defaultRuleFilterSeeds.find((item) => item.type === updated.type && item.key === updated.key)
   if (!Object.hasOwn(record, 'iconName')) updated.iconName = seed?.iconName ?? null
   if (oldVersion < 5 && record.type === 'combat' && record.key === 'objective' && updated.iconName === null) {
     updated.iconName = 'in_range'
@@ -40,8 +50,40 @@ export function migrateRuleFilter(record: RuleFilterDto, oldVersion: number): Ru
       if (record.key === `${color}-command-list`) updated.iconName = color
     }
   }
-  if (seed && !record.customParts && record.group === undefined) updated.group = seed.group
+  if (seed && !record.customParts && updated.group === undefined) updated.group = seed.group
   return updated
+}
+
+function updateEach<T>(store: IDBObjectStore, visit: (record: T, cursor: IDBCursorWithValue) => void): void {
+  const request = store.openCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) return
+    visit(cursor.value as T, cursor)
+    cursor.continue()
+  }
+}
+
+// Target zones accept combat filters, so only movement list placements are removed.
+export function removeMovementFilterReferences(transaction: IDBTransaction, filterIds: Set<string>): void {
+  if (!filterIds.size) return
+  const keep = (id: string) => !filterIds.has(id)
+
+  updateEach<MovementFilterActionDto>(
+    transaction.objectStore(objectStoreNames.movementFilterActions),
+    (action, cursor) => {
+      if (!keep(action.ruleFilterId)) cursor.delete()
+    },
+  )
+  updateEach<OrderCardDto>(transaction.objectStore(objectStoreNames.orderCards), (card, cursor) => {
+    cursor.update({
+      ...card,
+      filters: card.filters.map((filter) => ({
+        ...filter,
+        movementFilterIds: filter.movementFilterIds.filter(keep),
+      })),
+    })
+  })
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
@@ -199,12 +241,19 @@ export async function openToolkitDatabase(): Promise<IDBDatabase> {
     } else if (transaction) {
       const ruleFilterStore = transaction.objectStore(objectStoreNames.ruleFilters)
       const cursorRequest = ruleFilterStore.openCursor()
+      const movedToCombatIds = new Set<string>()
 
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result
-        if (!cursor) return
+        if (!cursor) {
+          removeMovementFilterReferences(transaction, movedToCombatIds)
+          return
+        }
 
-        cursor.update(migrateRuleFilter(cursor.value, event.oldVersion))
+        const record = cursor.value as RuleFilterDto
+        const migrated = migrateRuleFilter(record, event.oldVersion)
+        if (record.type === 'movement' && migrated.type === 'combat') movedToCombatIds.add(record.id)
+        cursor.update(migrated)
         cursor.continue()
       }
 

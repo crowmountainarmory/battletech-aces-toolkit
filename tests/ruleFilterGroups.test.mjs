@@ -17,13 +17,25 @@ before(async () => {
 after(async () => { await server?.close() })
 
 test('all built-in filters have an appropriate group', () => {
-  assert.deepEqual(groups.combat, ['Combat Target', 'Combat Damage', 'Combat Other'])
-  assert.deepEqual(groups.movement, ['Movement Range', 'Movement Location', 'Movement Relationship', 'Movement Other'])
   for (const seed of seeds) assert.ok(groups[seed.type].includes(seed.group), seed.key)
   for (const seed of seeds.filter((item) => item.key.endsWith('-command-list'))) assert.equal(seed.group, 'Combat Target')
   assert.equal(seeds.find((item) => item.key === 'highest-armor').group, 'Combat Damage')
   assert.equal(seeds.find((item) => item.key === 'objective').group, 'Combat Other')
-  assert.equal(seeds.find((item) => item.key === 'range-6').group, 'Movement Range')
+  const range = seeds.find((item) => item.key === 'range-6')
+  assert.deepEqual([range.type, range.group], ['combat', 'Combat Range'])
+})
+
+test('migration moves movement range filters, including custom ones, to combat without changing IDs', () => {
+  const builtIn = { id: 'built-in', type: 'movement', key: 'range-6', label: 'Range 6"', iconName: 'range' }
+  const moved = { ...builtIn, type: 'combat', group: 'Combat Range' }
+  assert.deepEqual(migrateRuleFilter(builtIn, 12), moved)
+  assert.deepEqual(migrateRuleFilter({ ...builtIn, group: 'Movement Range' }, 13), moved)
+
+  const custom = { ...builtIn, id: 'mine', key: 'custom-mine', group: 'Movement Range', customParts: [] }
+  assert.deepEqual(migrateRuleFilter(custom, 13), { ...custom, type: 'combat', group: 'Combat Range' })
+
+  const other = { ...custom, group: 'Movement Location' }
+  assert.deepEqual(migrateRuleFilter(other, 13), other)
 })
 
 test('migration fills missing built-in groups without changing custom or existing data', () => {

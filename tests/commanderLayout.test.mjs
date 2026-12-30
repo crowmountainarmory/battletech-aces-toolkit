@@ -7,7 +7,7 @@ import { createServer } from 'vite'
 
 let server
 let CommanderCardTemplate
-let CommanderFilterZone
+let FilterZone
 let FilterPalette
 let InlineTextList
 let InlineFilterText
@@ -17,7 +17,7 @@ let DeckTray
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   ;({ default: CommanderCardTemplate } = await server.ssrLoadModule('/src/ui/organisms/CommanderCardTemplate.vue'))
-  ;({ default: CommanderFilterZone } = await server.ssrLoadModule('/src/ui/atoms/CommanderFilterZone.vue'))
+  ;({ default: FilterZone } = await server.ssrLoadModule('/src/ui/atoms/FilterZone.vue'))
   ;({ default: FilterPalette } = await server.ssrLoadModule('/src/ui/organisms/FilterPalette.vue'))
   ;({ default: InlineTextList } = await server.ssrLoadModule('/src/ui/atoms/InlineTextList.vue'))
   ;({ default: InlineFilterText } = await server.ssrLoadModule('/src/ui/atoms/InlineFilterText.vue'))
@@ -215,17 +215,25 @@ test('a provided commander photo replaces the placeholder on the front', async (
 
 test('filter zone headers accept slot content and retain a text fallback', async () => {
   const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [], selectedFilter: null }
-  const fallback = (await renderToString(createSSRApp(CommanderFilterZone, props))).replaceAll(/<!--\[-->|<!--\]-->/g, '')
+  const fallback = (await renderToString(createSSRApp(FilterZone, props))).replaceAll(/<!--\[-->|<!--\]-->/g, '')
   const custom = (await renderToString(createSSRApp({
-    render: () => h(CommanderFilterZone, props, { header: () => h('span', 'Custom header') }),
+    render: () => h(FilterZone, props, { header: () => h('span', 'Custom header') }),
   }))).replaceAll(/<!--\[-->|<!--\]-->/g, '')
   assert.match(fallback, /<h4[^>]*>Red<\/h4>/)
   assert.match(custom, /<h4[^>]*><span>Custom header<\/span><\/h4>/)
   assert.match(custom, /aria-label="Red filters"/)
 })
 
+test('empty filter zones show a default or provided placeholder', async () => {
+  const props = { label: 'Red', field: 'redTargetFilters', items: [], filters: [], selectedFilter: null }
+  const fallback = await renderToString(createSSRApp(FilterZone, props))
+  const custom = await renderToString(createSSRApp(FilterZone, { ...props, placeholder: 'Custom placeholder' }))
+  assert.match(fallback, />Drag and drop filters here<\/p>/)
+  assert.match(custom, />Custom placeholder<\/p>/)
+})
+
 test('active filter zones stack their controls above neighboring zones', async () => {
-  const html = await renderToString(createSSRApp(CommanderFilterZone, {
+  const html = await renderToString(createSSRApp(FilterZone, {
     label: 'Movement', field: 'movement', items: ['First', 'Second'], filters: [], selectedFilter: null,
   }))
 
@@ -235,7 +243,7 @@ test('active filter zones stack their controls above neighboring zones', async (
 
 test('filter additions remain available for five entries and stop at six', async () => {
   const props = { label: 'Red', field: 'redTargetFilters', filters: [], selectedFilter: { id: 'test', label: 'Test', iconName: null } }
-  const render = items => renderToString(createSSRApp(CommanderFilterZone, { ...props, items }))
+  const render = items => renderToString(createSSRApp(FilterZone, { ...props, items }))
   const five = await render(['a', 'b', 'c', 'd', 'e'])
   const six = await render(['a', 'b', 'c', 'd', 'e', 'f'])
   const disabledAdd = /<button(?=[^>]*disabled)(?=[^>]*aria-label="Add selected filter to Red")[^>]*>/

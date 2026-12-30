@@ -79,7 +79,7 @@ test('the editable Order Card matches Action Card sizing and fills the filter co
   assert.match(html, /Movement filters/)
   assert.match(html, /Combat filters/)
   assert.match(html, /aria-label="Order Card flavor text"/)
-  assert.match(html, /Drop movement filters here/)
+  assert.match(html, /Drag and drop movement filters here/)
   assert.match(html, /aria-label="Order Card front" class="[^"]*max-w-2xl/)
   assert.match(html, /aria-label="Order Card name"[^>]*class="[^"]*text-4xl!/)
   assert.match(html, /aria-label="Order number"[^>]*class="[^"]*w-30[^"]*text-5xl!/)

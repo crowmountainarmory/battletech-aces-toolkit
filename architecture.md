@@ -67,7 +67,7 @@ Applied to this app:
 - **Action Card**: role-grouped aggregate that references exactly one Movement Card and one Combat Card. Multiple Action Cards may share the same role.
 - **Order Card**: deck-owned card with an order number, name, Movement/Combat/Both phase, inline-filter flavor text, and one to four conditional filters. Each filter has a name, optional condition, range bracket, up to two target filters, and up to six ordered movement Rule Filters.
 - **Movement Card**: UUID identity, unit role, and a default order number. Each has 1-4 ordered Movement Filters, grouped by aggressive/balanced/cautious profile.
-- **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `movement`-typed target filters, and an ordered list of Movement Filter Actions. Existing combat targets and legacy movement type values are retained when older records are read and saved; legacy single target filters are converted on read.
+- **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `combat`-typed target filters, and an ordered list of Movement Filter Actions. Existing movement targets and legacy movement type values are retained when older records are read and saved; legacy single target filters are converted on read.
 - **Movement Filter Action**: an ordered action within a Movement Filter. Each action references a `movement`-typed Rule Filter.
 - **Combat Card**: UUID identity, role, up to five ordered combat Rule Filter selections, an ordered overheat text list, and a default order number.
 - **Commander Card**: UUID identity, commander name, faction, and one or more commander modes.
@@ -98,7 +98,8 @@ Applied to this app:
 - Combat card target entries are ordered Rule Filter links (`sortOrder`); an Action Card's combat side holds at most five. Database version 11 relaxes the former one-link-per-card index on `combatCardId`; existing single links load as a one-item list.
 - Commander mode red/yellow/blue/emplacement/artillery/BSP target entries are ordered many-to-many references to Rule Filters.
 - Movement Filter Actions may only reference `movement` Rule Filters; Condition inline references retain the selected Rule Filter type.
-- New Action Card movement targets reference `movement` Rule Filters; existing combat targets remain until removed. The combat side accepts up to five unique `combat` Rule Filters. Commander groups may reference either type.
+- New Action Card movement targets reference `combat` Rule Filters; existing movement targets remain until removed. The combat side accepts up to five unique `combat` Rule Filters. New Commander group filters must be `combat`; existing movement references remain until removed.
+- Range Rule Filters are `combat` filters in the `Combat Range` group. Database version 14 converts earlier movement range filters (built-in filters and custom filters in the former `Movement Range` group) without changing their IDs, and deletes their references from Movement Filter Actions and Order Card movement lists. Combat, Commander, target, and inline text references are kept.
 - Each Deck has many Movement/Combat pairs.
 - Inside a Deck, Movement and Combat cards are associated in a **1:1 pair record**.
 - A Movement card in a Deck must always be paired to exactly one Combat card.

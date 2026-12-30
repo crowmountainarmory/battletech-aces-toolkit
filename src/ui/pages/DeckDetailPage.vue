@@ -673,6 +673,10 @@ function updateMode(patch: Partial<CommanderModeDto>): void {
 
 function addFilter(field: CommanderFilterField, filter: RuleFilterDto, index?: number): void {
   if (!mode.value) return
+  if (filter.type !== 'combat') {
+    actionError.value = 'Only combat filters can be added here.'
+    return
+  }
   try {
     mode.value = insertCommanderFilter(mode.value, field, index ?? mode.value[field].length, filter.id)
     actionError.value = ''

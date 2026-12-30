@@ -6,7 +6,7 @@ import blueIcon from '../../assets/aces_icons/blue.svg'
 import redIcon from '../../assets/aces_icons/red.svg'
 import yellowIcon from '../../assets/aces_icons/yellow.svg'
 import type { CommanderCardDto, CommanderModeDto, InlineTextSegment, RuleFilterDto } from '../../infrastructure/indexeddb/dto/card'
-import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
+import FilterZone from '../atoms/FilterZone.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 import InlineTextList from '../atoms/InlineTextList.vue'
 import PortraitImage from '../atoms/PortraitImage.vue'
@@ -141,14 +141,15 @@ function choosePortrait(event: MouseEvent): void {
 
       <div class="grid grid-cols-3 gap-1" :class="side.name === 'Front' ? 'mt-auto pt-4' : 'mt-4 flex-1'">
         <!-- Reserve the front header, six tiles, their gaps, and zone padding. -->
-        <CommanderFilterZone
+        <FilterZone
           v-for="group in side.fields"
           :key="group.field"
           :label="group.label"
           :field="group.field"
           :items="mode[group.field]"
           :filters="filters"
-          :selected-filter="selectedFilter"
+          :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
+          placeholder="Drag and drop combat filters here"
           :class="{ 'min-h-50.5': side.name === 'Front' }"
           @drop="(_, index, data) => emit('drop', group.field, index, data)"
           @remove="(_, index) => emit('remove', group.field, index)"
@@ -158,7 +159,7 @@ function choosePortrait(event: MouseEvent): void {
           <template v-if="group.icon" #header>
             <img :src="group.icon" :alt="group.label" :title="group.label" class="mx-auto h-6 w-15 max-w-full" />
           </template>
-        </CommanderFilterZone>
+        </FilterZone>
       </div>
 
       <div v-if="side.name === 'Back'" class="mt-4 font-semibold text-base">

@@ -6,7 +6,7 @@ import { insertRuleFilter, moveRuleFilter, parseFilterDrag } from '../../applica
 import { resolveActionCardConditionFilter } from '../../application/actionCards'
 import { maxOrderCardMovementFilters, maxOrderCardTargetFilters } from '../../application/orderCards'
 import type { OrderCardDto, OrderCardFilterDto, RuleFilterDto, RuleFilterType, CustomMovementFilterPart, InlineTextSegment } from '../../infrastructure/indexeddb/dto/card'
-import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
+import FilterZone from '../atoms/FilterZone.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 import TabbedFilterPalette from './TabbedFilterPalette.vue'
 
@@ -348,7 +348,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
               @update="(text, segments) => updateFilter(index, { condition: text || null, conditionInlineText: segments })"
               @error="emit('error', $event)"
             />
-            <CommanderFilterZone
+            <FilterZone
               :label="`${filter.name || `Filter ${index + 1}`} target`"
               :field="targetField(filter.id)"
               :items="filter.targetFilterIds ?? []"
@@ -357,13 +357,13 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :max-items="maxOrderCardTargetFilters"
               hide-heading
               appearance="light"
-              help-text="Drop up to two target filters here"
+              placeholder="Drag and drop up to two target filters here"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"
               @add-selected="addSelectedFilter"
             />
-            <CommanderFilterZone
+            <FilterZone
               :label="filter.name || `Filter ${index + 1}`"
               class="flex-1 text-base"
               :field="fieldFor(filter.id)"
@@ -373,7 +373,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :max-items="maxOrderCardMovementFilters"
               hide-heading
               appearance="light"
-              help-text="Drop movement filters here"
+              placeholder="Drag and drop movement filters here"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"

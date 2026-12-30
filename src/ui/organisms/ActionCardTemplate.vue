@@ -4,7 +4,7 @@ import type { RuleFilterGroup } from '../../application/ruleFilterGroups'
 import { maxActionCardCombatFilters, maxActionCardMovementFilters, maxActionCardOverheatEntries, maxMovementTargetFilters, moveActionCardMovementFilter, resolveActionCardConditionFilter, updateActionCardOrderNumber, updateActionCardRole } from '../../application/actionCards'
 import { insertRuleFilter, maxCommanderGroupFilters, moveRuleFilter, parseFilterDrag } from '../../application/commanderFilters'
 import type { ActionCardDetailsDto, CustomMovementFilterPart, InlineTextSegment, MovementFilterDto, RuleFilterDto, RuleFilterType } from '../../infrastructure/indexeddb/dto/card'
-import CommanderFilterZone from '../atoms/CommanderFilterZone.vue'
+import FilterZone from '../atoms/FilterZone.vue'
 import InlineFilterText from '../atoms/InlineFilterText.vue'
 import InlineTextList from '../atoms/InlineTextList.vue'
 import TabbedFilterPalette from './TabbedFilterPalette.vue'
@@ -173,7 +173,7 @@ function groupItems(field: string): string[] {
 
 function groupType(field: string): RuleFilterType | null {
   if (field === props.details.combatCard.id) return 'combat'
-  if (props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)) return 'movement'
+  if (props.details.movementFilters.some((filter) => targetFilterField(filter.id) === field)) return 'combat'
   return movementFilterIds.value.includes(field) ? 'movement' : null
 }
 
@@ -480,12 +480,13 @@ function isLastMovementFilter(index: number): boolean {
                 @update="(text, segments) => updateMovementFilter(index, { condition: text || null, conditionInlineText: segments })"
                 @error="reportError"
               />
-              <CommanderFilterZone
+              <FilterZone
+                placeholder="Drag and drop combat filters here"
                 :label="`${movementFilterTitle(filter, index)} target`"
                 :field="targetFilterField(filter.id)"
                 :items="groupItems(targetFilterField(filter.id))"
                 :filters="filters"
-                :selected-filter="selectedFilter?.type === 'movement' ? selectedFilter : null"
+                :selected-filter="selectedFilter?.type === 'combat' ? selectedFilter : null"
                 :max-items="maxMovementTargetFilters"
                 hide-heading
                 appearance="light"
@@ -495,7 +496,8 @@ function isLastMovementFilter(index: number): boolean {
                 @move="moveFilter"
                 @add-selected="addSelectedFilter"
               />
-              <CommanderFilterZone
+              <FilterZone
+                placeholder="Drag and drop movement filters here"
                 :label="movementFilterTitle(filter, index)"
                 :field="filter.id"
                 :items="groupItems(filter.id)"
@@ -560,7 +562,8 @@ function isLastMovementFilter(index: number): boolean {
         </header>
 
         <div class="grid min-h-0 flex-1 grid-cols-2 gap-3">
-          <CommanderFilterZone
+          <FilterZone
+            placeholder="Drag and drop combat filters here"
             label="Combat filter"
             :field="details.combatCard.id"
             :items="groupItems(details.combatCard.id)"
