@@ -65,7 +65,7 @@ Applied to this app:
 
 ### Core Entities
 - **Action Card**: role-grouped aggregate that references exactly one Movement Card and one Combat Card. Multiple Action Cards may share the same role.
-- **Order Card**: deck-owned card with an order number, name, Movement/Combat/Both phase, inline-filter flavor text, and one to four conditional filters. Each filter has a name, optional condition, range bracket, up to two target filters, and up to six ordered movement Rule Filters.
+- **Order Card**: deck-owned card with an order number, name, Movement/Combat/Both phase, inline-filter flavor text, and one to four conditional filters. Each filter has a name, optional condition, range bracket, up to two target filters, and up to four ordered action Rule Filters.
 - **Movement Card**: UUID identity, unit role, and a default order number. Each has 1-4 ordered Movement Filters, grouped by aggressive/balanced/cautious profile.
 - **Movement Filter**: a profile-named filter belonging to one Movement Card, with an optional editable condition, up to two ordered `combat`-typed target filters, and an ordered list of Movement Filter Actions. Existing movement targets and legacy movement type values are retained when older records are read and saved; legacy single target filters are converted on read.
 - **Movement Filter Action**: an ordered action within a Movement Filter. Each action references a `movement`-typed Rule Filter.
@@ -92,7 +92,7 @@ Applied to this app:
 - Deck and Card use a **many-to-many** relationship, but deck composition is specialized by card type.
 - A Deck can contain multiple saved Commander Cards and has one current workspace commander, which may be an unsaved draft.
 - Each Commander Card can contain many Commander Modes.
-- Order Cards belong to one deck, are saved locally as they are edited, and use an explicit workspace ID on the deck. Their inline flavor/condition references and target lists may use Movement or Combat Rule Filters; movement action lists may reference only Movement Rule Filters.
+- Order Cards belong to one deck, are saved locally as they are edited, and use an explicit workspace ID on the deck. Their inline flavor/condition references and target lists may use Movement or Combat Rule Filters. The editor limits the lower filter list to the card's phase (Movement, Combat, or either for Both); entries already on a card are kept when its phase changes.
 - Movement Filters belong to exactly one Movement Card and are grouped/ordered by profile (aggressive/balanced/cautious), with up to 4 filters per card.
 - Movement Filter Actions belong to exactly one Movement Filter and are ordered many-to-many references to `movement`-typed Rule Filters.
 - Combat card target entries are ordered Rule Filter links (`sortOrder`); an Action Card's combat side holds at most five. Database version 11 relaxes the former one-link-per-card index on `combatCardId`; existing single links load as a one-item list.

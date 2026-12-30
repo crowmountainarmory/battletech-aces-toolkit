@@ -454,10 +454,18 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
   assert.deepEqual(saved.filters[0].targetFilterIds, [])
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
   await assert.rejects(orderRepository.saveOrderCard({ ...second, orderNumber: 7 }), /already used/i)
-  await assert.rejects(orderRepository.saveOrderCard({
+  const withCombatAction = await orderRepository.saveOrderCard({
     ...saved,
+    phase: 'combat',
     filters: [{ ...saved.filters[0], movementFilterIds: [combat.id] }],
-  }), /movement filter is unavailable or has the wrong type/i)
+  })
+  assert.deepEqual(withCombatAction.filters[0].movementFilterIds, [combat.id])
+  assert.deepEqual((await orderRepository.listOrderCards('deck-1')).find((card) => card.id === first.id).filters[0].movementFilterIds, [combat.id])
+  const changedPhase = await orderRepository.saveOrderCard({ ...withCombatAction, phase: 'movement' })
+  assert.deepEqual(changedPhase.filters[0].movementFilterIds, [combat.id])
+  await assert.rejects(orderRepository.saveOrderCard({
+    ...saved, filters: [{ ...saved.filters[0], movementFilterIds: ['missing-filter'] }],
+  }), /filter.*unavailable/i)
   const withCombatTarget = await orderRepository.saveOrderCard({
     ...saved,
     filters: [{ ...saved.filters[0], targetFilterIds: [movement.id, combat.id] }],
@@ -466,7 +474,7 @@ test('Order Cards persist per deck, select a workspace card, and validate moveme
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).find((card) => card.id === first.id).filters[0].targetFilterIds, [movement.id, combat.id])
   await assert.rejects(orderRepository.saveOrderCard({
     ...saved, filters: [{ ...saved.filters[0], targetFilterIds: ['missing-filter'] }],
-  }), /target filter.*unavailable/i)
+  }), /filter.*unavailable/i)
   assert.deepEqual((await orderRepository.listOrderCards('deck-1')).map((card) => card.orderNumber), [2, 7])
 })
 

@@ -26,6 +26,11 @@ const emit = defineEmits<{
 
 const fields = computed(() => props.card.filters.flatMap((filter) => [filter.id, targetField(filter.id)]))
 const editorFlavorText = computed(() => effectiveInlineText(props.card.flavorText, props.card.flavorTextInlineText))
+const phaseFilterTypes = computed(() => props.card.phase === 'both' ? 'movement or combat' : props.card.phase)
+
+function acceptsFilter(field: string, filter: RuleFilterDto): boolean {
+  return field.startsWith('target:') || props.card.phase === 'both' || filter.type === props.card.phase
+}
 
 function fieldFor(id: string): string {
   return id
@@ -136,8 +141,8 @@ function dropFilter(field: string, index: number, data: string): void {
       emit('error', 'The dragged filter is no longer available.')
       return
     }
-    if (!field.startsWith('target:') && filter.type !== 'movement') {
-      emit('error', 'Only movement filters can be added to an Order Card movement group.')
+    if (!acceptsFilter(field, filter)) {
+      emit('error', `Only ${phaseFilterTypes.value} filters can be added to this Order Card.`)
       return
     }
     try {
@@ -148,7 +153,7 @@ function dropFilter(field: string, index: number, data: string): void {
       })
       emit('error', '')
     } catch (error) {
-      emit('error', error instanceof Error ? error.message : 'Unable to add the movement filter.')
+      emit('error', error instanceof Error ? error.message : 'Unable to add the filter.')
     }
     return
   }
@@ -163,8 +168,8 @@ function dropFilter(field: string, index: number, data: string): void {
       emit('error', 'The dragged filter is no longer available.')
       return
     }
-    if (!field.startsWith('target:') && filter.type !== 'movement') {
-      emit('error', 'Only movement filters can be moved to an Order Card movement group.')
+    if (!acceptsFilter(field, filter)) {
+      emit('error', `Only ${phaseFilterTypes.value} filters can be moved to this Order Card.`)
       return
     }
   }
@@ -173,7 +178,7 @@ function dropFilter(field: string, index: number, data: string): void {
     updateGroups(moveRuleFilter(groups, drag.field, drag.index, field, index, groupLimit(field)))
     emit('error', '')
   } catch (error) {
-    emit('error', error instanceof Error ? error.message : 'Unable to move the movement filter.')
+    emit('error', error instanceof Error ? error.message : 'Unable to move the filter.')
   }
 }
 
@@ -189,7 +194,7 @@ function moveMovementFilter(field: string, sourceIndex: number, targetIndex: num
   try {
     updateGroups(moveRuleFilter(groups, field, sourceIndex, field, targetIndex, groupLimit(field)))
   } catch (error) {
-    emit('error', error instanceof Error ? error.message : 'Unable to move the movement filter.')
+    emit('error', error instanceof Error ? error.message : 'Unable to move the filter.')
   }
 }
 
@@ -224,7 +229,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
       default-type="movement"
       allow-custom
       :save-custom="saveCustom"
-      description="Drag movement or combat filters into a target or flavor text, and movement filters into the movement group."
+      :description="`Drag movement or combat filters into a target or flavor text, and ${phaseFilterTypes} filters into the lower group.`"
       @select="emit('selectFilter', $event)"
       @drop="dropFilterOnPalette"
     />
@@ -342,7 +347,7 @@ function moveFilter(index: number, direction: -1 | 1): void {
               :filters="filters"
               hide-heading
               appearance="light"
-              placeholder="Drag and drop movement filters here"
+              :placeholder="`Drag and drop ${phaseFilterTypes} filters here`"
               @drop="dropFilter"
               @remove="removeMovementFilter"
               @move="moveMovementFilter"

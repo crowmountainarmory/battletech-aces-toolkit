@@ -52,10 +52,10 @@ function validateFilter(filter: OrderCardFilterDto): OrderCardFilterDto {
     throw new Error('Order Card target filters must have unique, non-empty IDs.')
   }
   if (!Array.isArray(filter.movementFilterIds) || filter.movementFilterIds.length > maxOrderCardMovementFilters) {
-    throw new Error(`An Order Card filter can contain at most ${maxOrderCardMovementFilters} movement filters.`)
+    throw new Error(`An Order Card filter can contain at most ${maxOrderCardMovementFilters} action filters.`)
   }
   if (filter.movementFilterIds.some((id) => !id) || new Set(filter.movementFilterIds).size !== filter.movementFilterIds.length) {
-    throw new Error('Order Card movement filters must have unique, non-empty IDs.')
+    throw new Error('Order Card action filters must have unique, non-empty IDs.')
   }
   return {
     ...filter,

@@ -62,7 +62,7 @@ test('Order Card validation rejects invalid numbers, phases, excess filters, and
   assert.throws(() => validateOrderCard({
     ...card,
     filters: [{ ...card.filters[0], movementFilterIds: ['movement-1', 'movement-2', 'movement-3', 'movement-4', 'movement-5'] }],
-  }), /at most 4 movement filters/i)
+  }), /at most 4 action filters/i)
   assert.throws(() => validateOrderCard({
     ...card,
     filters: [{ ...card.filters[0], targetFilterIds: ['target-1', 'target-2', 'target-3'] }],
@@ -79,7 +79,7 @@ test('the editable Order Card matches Action Card sizing and fills the filter co
   assert.match(html, /Movement filters/)
   assert.match(html, /Combat filters/)
   assert.match(html, /aria-label="Order Card flavor text"/)
-  assert.match(html, /Drag and drop movement filters here/)
+  assert.match(html, /Drag and drop movement or combat filters here/)
   assert.match(html, /aria-label="Order Card front" class="[^"]*max-w-2xl/)
   assert.match(html, /aria-label="Order Card name"[^>]*class="[^"]*text-4xl!/)
   assert.match(html, /aria-label="Order number"[^>]*class="[^"]*w-30[^"]*text-5xl!/)
@@ -115,10 +115,10 @@ test('the movement filter drop zone fills the remaining filter section', async (
   }
 })
 
-test('Order Card targets accept both filter types while movement actions reject combat filters', async () => {
+test('Order Card targets accept both filter types while the lower group follows the phase', async () => {
   const movement = { id: 'walk', type: 'movement', label: 'Walk' }
   const combat = { id: 'armor', type: 'combat', label: 'Armor' }
-  const props = { card: draft(), filters: [movement, combat], selectedFilter: null }
+  const props = { card: { ...draft(), phase: 'movement' }, filters: [movement, combat], selectedFilter: null }
   const emitted = []
   let editor
   await renderToString(createSSRApp({
@@ -157,6 +157,35 @@ test('Order Card targets accept both filter types while movement actions reject 
   editor.dropFilter(targetField, 1, JSON.stringify({ kind: 'library', filterId: combat.id }))
   applyUpdate()
   assert.deepEqual(props.card.filters[0].targetFilterIds, ['walk', 'armor'])
+})
+
+test('Order Card lower filter group accepts the types matching its phase', async () => {
+  const filters = [{ id: 'walk', type: 'movement', label: 'Walk' }, { id: 'armor', type: 'combat', label: 'Armor' }]
+  for (const [phase, accepted] of [['movement', ['walk']], ['combat', ['armor']], ['both', ['walk', 'armor']]]) {
+    const props = { card: { ...draft(), phase }, filters, selectedFilter: null }
+    props.card.filters[0].targetFilterIds = filters.map(({ id }) => id)
+    const html = await renderToString(createSSRApp(OrderCardTemplate, props))
+    const label = phase === 'both' ? 'movement or combat' : phase
+    assert.ok(html.includes(`Drag and drop ${label} filters here`))
+    const emitted = []
+    let editor
+    await renderToString(createSSRApp({
+      setup() {
+        editor = OrderCardTemplate.setup(props, { emit: (...args) => emitted.push(args), expose() {} })
+        return () => h('div')
+      },
+    }))
+    for (const [index, { id }] of filters.entries()) {
+      emitted.length = 0
+      editor.dropFilter(props.card.filters[0].id, 0, JSON.stringify({ kind: 'library', filterId: id }))
+      assert.equal(emitted.some(([event]) => event === 'update'), accepted.includes(id), `${phase} ${id}`)
+      emitted.length = 0
+      editor.dropFilter(props.card.filters[0].id, 0, JSON.stringify({
+        kind: 'card', field: `target:${props.card.filters[0].id}`, index, value: id,
+      }))
+      assert.equal(emitted.some(([event]) => event === 'update'), accepted.includes(id), `${phase} moving ${id}`)
+    }
+  }
 })
 
 test('Order Card print pages pair each front and back side by side, four pairs per page', async () => {

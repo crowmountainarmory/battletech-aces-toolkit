@@ -47,19 +47,13 @@ async function withTransaction<T>(
   }
 }
 
-async function validateMovementReferences(transaction: IDBTransaction, card: OrderCardDto): Promise<void> {
+async function validateFilterReferences(transaction: IDBTransaction, card: OrderCardDto): Promise<void> {
   const store = transaction.objectStore(objectStoreNames.ruleFilters)
   for (const filter of card.filters) {
-    for (const id of filter.targetFilterIds ?? []) {
+    for (const id of [...(filter.targetFilterIds ?? []), ...filter.movementFilterIds]) {
       const ruleFilter = await requestToPromise(store.get(id) as IDBRequest<RuleFilterDto | undefined>)
       if (!ruleFilter || (ruleFilter.type !== 'movement' && ruleFilter.type !== 'combat')) {
-        throw new Error('An Order Card target filter is unavailable or has the wrong type.')
-      }
-    }
-    for (const id of filter.movementFilterIds) {
-      const ruleFilter = await requestToPromise(store.get(id) as IDBRequest<RuleFilterDto | undefined>)
-      if (!ruleFilter || ruleFilter.type !== 'movement') {
-        throw new Error('An Order Card movement filter is unavailable or has the wrong type.')
+        throw new Error('An Order Card filter is unavailable or has the wrong type.')
       }
     }
   }
@@ -189,7 +183,7 @@ export async function saveOrderCard(input: OrderCardDto): Promise<OrderCardDto> 
       cards.index('deckId_orderNumber').get([card.deckId, card.orderNumber]) as IDBRequest<OrderCardDto | undefined>,
     )
     if (duplicate && duplicate.id !== card.id) throw new Error('That Order Card number is already used in this deck.')
-    await validateMovementReferences(transaction, card)
+    await validateFilterReferences(transaction, card)
     const now = new Date().toISOString()
     const saved = { ...card, createdAt: current.createdAt, updatedAt: now }
     await Promise.all([
