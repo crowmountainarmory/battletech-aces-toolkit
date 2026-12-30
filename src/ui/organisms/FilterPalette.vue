@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { filterDragType } from '../../application/commanderFilters'
 import { ruleFilterGroups } from '../../application/ruleFilterGroups'
 import type { FilterDrag } from '../../application/commanderFilters'
@@ -15,6 +15,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ select: [id: string]; drop: [data: string] }>()
 
+const idPrefix = useId()
+const collapsedGroups = ref(new Set<string>())
+
+function toggleGroup(name: string): void {
+  if (!collapsedGroups.value.delete(name)) collapsedGroups.value.add(name)
+}
+
 const groupedFilters = computed(() => {
   const names: (string | undefined)[] = [...ruleFilterGroups.combat, ...ruleFilterGroups.movement]
   for (const filter of props.filters) {
@@ -22,7 +29,7 @@ const groupedFilters = computed(() => {
   }
   names.push(undefined)
   return names.map((name) => ({
-    name,
+    name: name ?? 'Ungrouped',
     filters: props.filters.filter((filter) => filter.group === name),
   })).filter((group) => group.filters.length > 0)
 })
@@ -55,9 +62,20 @@ function drop(event: DragEvent): void {
     <p class="mt-1 text-xs text-slate-300">{{ props.description ?? 'Drag a filter to a card, or select one and use a + button. Drag a card filter back here to remove it.' }}</p>
     <p v-if="props.filters.length === 0" class="text-sm text-slate-300">No filters available.</p>
     <div v-else class="max-h-[34rem] overflow-y-auto pt-3">
-      <section v-for="group in groupedFilters" :key="group.name ?? 'ungrouped'" class="mb-3">
-        <h4 class="m-0 mb-1 text-xs font-bold text-slate-300">{{ group.name ?? 'Ungrouped' }}</h4>
-        <ul class="m-0 flex list-none flex-wrap content-start gap-1.5 p-0">
+      <section v-for="(group, groupIndex) in groupedFilters" :key="group.name" class="mb-3">
+        <h4 class="m-0 mb-1 text-xs font-bold text-slate-300">
+          <button
+            type="button"
+            class="flex w-full items-center gap-1.5 rounded py-0.5 text-left font-bold hover:text-violet-100 focus-visible:outline focus-visible:outline-violet-300"
+            :aria-expanded="!collapsedGroups.has(group.name)"
+            :aria-controls="`${idPrefix}-group-${groupIndex}`"
+            @click="toggleGroup(group.name)"
+          >
+            <span aria-hidden="true" class="inline-flex size-4 shrink-0 items-center justify-center rounded border border-violet-300/40 text-sm leading-none">{{ collapsedGroups.has(group.name) ? '+' : '−' }}</span>
+            {{ group.name }}
+          </button>
+        </h4>
+        <ul v-show="!collapsedGroups.has(group.name)" :id="`${idPrefix}-group-${groupIndex}`" class="m-0 flex list-none flex-wrap content-start gap-1.5 p-0">
       <li v-for="filter in group.filters" :key="filter.id" class="max-w-full">
         <button
           type="button"

@@ -30,6 +30,8 @@ Movement target filter zones accept up to two Combat filters, start tall enough 
 
 The Movement and Combat palette tabs each end with a **Create custom movement filter** / **Create custom combat filter** button that opens a tray in the palette. Authors type a name and the filter's text, and drag icons (or existing filters of the same type) into the text, or click an icon to insert it at the cursor; icons are optional, so a filter can be text only. Spaces and order are preserved. Saving stores the filter locally and adds it to the matching tab, where it can be dragged onto cards like any other filter. Custom Movement filters work in Movement groups and inline text; custom Combat filters work in the Combat filter group, Movement targets, Commander groups and inline text (including Overheat). A custom filter keeps its type, so it is never accepted by a group of the other type. They print with the card.
 
+Palette filter groups are open by default; each heading is a button with a − / + icon to the left of the name that collapses or expands the group, and collapsed groups stay collapsed when switching tabs.
+
 On the Combat face, the filter group (up to five filters) fills the left half of the space above the bottom-pinned Overheat section; the right half remains open for future use.
 
 The Commander filter palette uses the same Movement/Combat tabs as the Action Card palette and defaults to Combat. Commander groups accept only Combat filters; Movement filters can be dragged into the Orders and Support orders fields as inline filters.

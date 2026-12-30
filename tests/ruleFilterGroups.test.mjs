@@ -65,6 +65,8 @@ test('palette displays grouped and ungrouped filters without changing their orde
   assert.match(html, /Ungrouped/)
   assert.ok(html.indexOf('>A<') < html.indexOf('>C<'))
   assert.equal((html.match(/Combat Damage/g) ?? []).length, 1)
+  assert.equal((html.match(/aria-expanded="true"/g) ?? []).length, 2)
+  assert.doesNotMatch(html, /display:\s*none/)
 })
 
 test('custom editor offers only groups for its type and an ungrouped option', async () => {
