@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { displayCustomPart, displayRuleListItem } from './ruleFilterIcons'
 import type { DisplayRuleListItem, RuleListItem } from './ruleFilterIcons'
+import { defaultRuleFilterSeeds } from '../../infrastructure/indexeddb/seeds/ruleFilters'
 
 const props = defineProps<{
   item: RuleListItem
@@ -9,7 +10,9 @@ const props = defineProps<{
 }>()
 
 const displayItem = ref<DisplayRuleListItem>()
-const customParts = computed(() => typeof props.item === 'string' ? undefined : props.item.customParts)
+const customParts = computed(() => typeof props.item === 'string'
+  ? props.ruleFilters ? defaultRuleFilterSeeds.find((seed) => seed.label === props.item)?.customParts : undefined
+  : props.item.customParts)
 watch(
   () => [props.item, props.ruleFilters] as const,
   ([item, ruleFilters]) => {

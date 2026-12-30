@@ -1,6 +1,6 @@
 import type { RuleFilterDto, RuleFilterType } from '../dto/card'
 
-export type RuleFilterSeed = Pick<RuleFilterDto, 'type' | 'key' | 'label' | 'description' | 'iconName'> & Required<Pick<RuleFilterDto, 'group'>>
+export type RuleFilterSeed = Pick<RuleFilterDto, 'type' | 'key' | 'label' | 'description' | 'iconName' | 'customParts'> & Required<Pick<RuleFilterDto, 'group'>>
 
 const ungroupedSeeds: Omit<RuleFilterSeed, 'group'>[] = [
   { type: 'combat', key: 'lowest-tmm', label: 'Lowest TMM', description: null, iconName: 'least' },
@@ -33,13 +33,27 @@ const ungroupedSeeds: Omit<RuleFilterSeed, 'group'>[] = [
   { type: 'combat', key: 'range-24', label: 'Range 24"', description: null, iconName: 'range' },
 ]
 
-export const defaultRuleFilterSeeds: RuleFilterSeed[] = ungroupedSeeds.map((seed) => ({
-  ...seed,
-  group: seed.key.startsWith('range-') ? 'Combat Range'
-    : seed.key.endsWith('-command-list') ? 'Combat Target'
-      : seed.key.startsWith('lowest-') || seed.key.startsWith('highest-') ? 'Combat Damage'
-        : 'Combat Other',
-}))
+export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
+  ...ungroupedSeeds.map((seed): RuleFilterSeed => ({
+    ...seed,
+    group: seed.key.startsWith('range-') ? 'Combat Range'
+      : seed.key.endsWith('-command-list') ? 'Combat Target'
+        : seed.key.startsWith('lowest-') || seed.key.startsWith('highest-') ? 'Combat Damage'
+          : 'Combat Other',
+  })),
+  {
+    type: 'movement',
+    key: 'least-enemies-in-range',
+    label: 'Least enemies in range',
+    description: null,
+    iconName: null,
+    group: 'Movement Relationship',
+    customParts: [
+      { prefix: '', iconName: 'least', postfix: ' enemies ' },
+      { prefix: '', iconName: 'in_range', postfix: '' },
+    ],
+  },
+]
 
 export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
   const timestamp = new Date().toISOString()
@@ -52,6 +66,7 @@ export function toRuleFilterRecord(seed: RuleFilterSeed): RuleFilterDto {
     description: seed.description,
     iconName: seed.iconName,
     group: seed.group,
+    ...(seed.customParts ? { customParts: seed.customParts.map((part) => ({ ...part })) } : {}),
     createdAt: timestamp,
     updatedAt: timestamp,
   }

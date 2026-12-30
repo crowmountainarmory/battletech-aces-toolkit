@@ -11,6 +11,9 @@ let RuleListField
 let EditableListTray
 let defaultRuleFilterSeeds
 let toRuleFilterRecord
+let customPartsFromFilter
+let resolveInlineFilter
+let FilterPalette
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
@@ -18,6 +21,9 @@ before(async () => {
   ;({ default: RuleListField } = await server.ssrLoadModule('/src/ui/atoms/RuleListField.vue'))
   ;({ default: EditableListTray } = await server.ssrLoadModule('/src/ui/atoms/EditableListTray.vue'))
   ;({ defaultRuleFilterSeeds, toRuleFilterRecord } = await server.ssrLoadModule('/src/infrastructure/indexeddb/seeds/ruleFilters.ts'))
+  ;({ customPartsFromFilter } = await server.ssrLoadModule('/src/application/customMovementFilters.ts'))
+  ;({ resolveInlineFilter } = await server.ssrLoadModule('/src/application/inlineText.ts'))
+  ;({ default: FilterPalette } = await server.ssrLoadModule('/src/ui/organisms/FilterPalette.vue'))
 })
 
 after(async () => {
@@ -31,6 +37,36 @@ test('seeded comparison filters keep their labels and get matching icon names', 
     if (seed.key.startsWith('highest-')) assert.equal(record.iconName, 'most')
     assert.equal(record.label, seed.label)
   }
+})
+
+test('multi-icon movement seeds retain ordered parts in records, views, and inline snapshots', async () => {
+  const seed = defaultRuleFilterSeeds.find((item) => item.key === 'least-enemies-in-range')
+  assert.ok(seed)
+  assert.equal(seed.type, 'movement')
+  assert.equal(seed.group, 'Movement Relationship')
+  const record = toRuleFilterRecord(seed)
+  assert.deepEqual(record.customParts.map((part) => part.iconName), ['least', 'in_range'])
+  assert.notStrictEqual(record.customParts, seed.customParts)
+  assert.notStrictEqual(record.customParts[0], seed.customParts[0])
+  assert.deepEqual(customPartsFromFilter(record), record.customParts)
+  const segment = resolveInlineFilter(JSON.stringify({ kind: 'library', filterId: record.id }), {}, [record])
+  assert.deepEqual(segment.customParts, record.customParts)
+  assert.notStrictEqual(segment.customParts, record.customParts)
+
+  for (const [component, props] of [
+    [FilterPalette, { filters: [record], selectedId: null, filterTypes: ['movement'] }],
+    [RuleListField, { items: [record], ruleFilters: true }],
+    [RuleListField, { items: [seed.label], ruleFilters: true }],
+    [EditableListTray, { items: [record], ruleFilters: true }],
+  ]) {
+    const html = await renderToString(createSSRApp(component, props))
+    assert.match(html, /aria-label="Least enemies in range"/)
+    assert.match(html, /alt="least".*alt="in_range"/)
+    assert.equal((html.match(/<img /g) ?? []).length, 2)
+  }
+  const plain = await renderToString(createSSRApp(RuleListField, { items: [seed.label] }))
+  assert.match(plain, /Least enemies in range/)
+  assert.doesNotMatch(plain, /<img/)
 })
 
 test('rule list replaces only the comparison word with an accessible icon', async () => {
