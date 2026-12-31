@@ -2,7 +2,7 @@ import { defaultRuleFilterSeeds, toRuleFilterRecord } from './seeds/ruleFilters'
 import type { MovementFilterActionDto, OrderCardDto, RuleFilterDto } from './dto/card'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 18
+const DATABASE_VERSION = 19
 
 export const objectStoreNames = {
   decks: 'decks',
@@ -50,7 +50,7 @@ export function migrateRuleFilter(record: RuleFilterDto, oldVersion: number): Ru
       if (record.key === `${color}-command-list`) updated.iconName = color
     }
   }
-  if (seed && !record.customParts && updated.group === undefined) updated.group = seed.group
+  if (seed) updated.group = seed.group
   return updated
 }
 

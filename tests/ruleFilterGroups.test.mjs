@@ -17,6 +17,7 @@ before(async () => {
 after(async () => { await server?.close() })
 
 test('all built-in filters have an appropriate group', () => {
+  assert.equal(new Set(seeds.map((seed) => seed.key)).size, seeds.length)
   for (const seed of seeds) assert.ok(groups[seed.type].includes(seed.group), seed.key)
   for (const seed of seeds.filter((item) => item.key.endsWith('-command-list'))) assert.equal(seed.group, 'Combat Target')
   assert.equal(seeds.find((item) => item.key === 'highest-armor').group, 'Combat Damage')
@@ -38,13 +39,19 @@ test('migration moves movement range filters, including custom ones, to combat w
   assert.deepEqual(migrateRuleFilter(other, 13), other)
 })
 
-test('migration fills missing built-in groups without changing custom or existing data', () => {
+test('migration synchronizes built-in groups without changing other data', () => {
   const seed = seeds.find((item) => item.key === 'highest-armor')
   const existing = { id: 'existing', type: seed.type, key: seed.key, label: 'My label', iconName: 'most', createdAt: 'original' }
   assert.deepEqual(migrateRuleFilter(existing, 12), { ...existing, group: 'Combat Damage' })
-  assert.deepEqual(migrateRuleFilter({ ...existing, group: 'Combat Other' }, 12), { ...existing, group: 'Combat Other' })
-  const custom = { ...existing, key: 'custom-x', customParts: [] }
+  assert.deepEqual(migrateRuleFilter({ ...existing, group: 'Combat Other' }, 18), { ...existing, group: 'Combat Damage' })
+
+  const movementSeed = seeds.find((item) => item.key === 'cover-vs-most')
+  const movement = { id: 'existing-movement', ...movementSeed, group: 'Movement Relationship', createdAt: 'original' }
+  assert.deepEqual(migrateRuleFilter(movement, 18), { ...movement, group: 'Movement Location' })
+  const custom = { ...movement, key: 'custom-x', group: 'Movement Relationship' }
   assert.deepEqual(migrateRuleFilter(custom, 12), custom)
+  const unknown = { ...existing, key: 'unknown', group: 'Combat Other' }
+  assert.deepEqual(migrateRuleFilter(unknown, 18), unknown)
 })
 
 test('custom filters accept only optional groups of their own type', () => {

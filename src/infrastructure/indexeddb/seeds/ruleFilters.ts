@@ -113,28 +113,6 @@ export const defaultRuleFilterSeeds: RuleFilterSeed[] = [
   },
   {
     type: 'movement',
-    key: 'cover-vs-most',
-    label: 'Cover vs most',
-    description: null,
-    iconName: null,
-    group: 'Movement Relationship',
-    customParts: [
-      { prefix: 'cover vs ', iconName: 'most', postfix: ' enemies' },
-    ],
-  },
-  {
-    type: 'movement',
-    key: 'cover-vs-least',
-    label: 'Cover vs least',
-    description: null,
-    iconName: null,
-    group: 'Movement Relationship',
-    customParts: [
-      { prefix: 'cover vs ', iconName: 'least', postfix: ' enemies' },
-    ],
-  },
-  {
-    type: 'movement',
     key: 'no-unmoved-within-range-6',
     label: 'No unmoved within range 6"',
     description: null,
