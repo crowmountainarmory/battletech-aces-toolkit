@@ -50,6 +50,7 @@ test('migration fills missing built-in groups without changing custom or existin
 test('custom filters accept only optional groups of their own type', () => {
   const parts = [{ prefix: 'Cover', iconName: null, postfix: '' }]
   assert.equal(createCustomFilter('movement', 'Cover', parts, 'id', 'today', 'Movement Location').group, 'Movement Location')
+  assert.equal(createCustomFilter('movement', 'Jump', parts, 'id', 'today', 'Movement Type').group, 'Movement Type')
   assert.equal(createCustomFilter('combat', 'Cover', parts, 'id', 'today').group, undefined)
   assert.throws(() => createCustomFilter('combat', 'Cover', parts, 'id', 'today', 'Movement Location'), /group/i)
 })

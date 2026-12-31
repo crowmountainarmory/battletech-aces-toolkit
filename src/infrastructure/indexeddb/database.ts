@@ -2,7 +2,7 @@ import { defaultRuleFilterSeeds, toRuleFilterRecord } from './seeds/ruleFilters'
 import type { MovementFilterActionDto, OrderCardDto, RuleFilterDto } from './dto/card'
 
 const DATABASE_NAME = 'battletech-aces-toolkit'
-const DATABASE_VERSION = 15
+const DATABASE_VERSION = 18
 
 export const objectStoreNames = {
   decks: 'decks',
