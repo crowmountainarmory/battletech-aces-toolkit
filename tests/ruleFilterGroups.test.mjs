@@ -50,8 +50,24 @@ test('migration fills missing built-in groups without changing custom or existin
 test('custom filters accept only optional groups of their own type', () => {
   const parts = [{ prefix: 'Cover', iconName: null, postfix: '' }]
   assert.equal(createCustomFilter('movement', 'Cover', parts, 'id', 'today', 'Movement Location').group, 'Movement Location')
+  assert.equal(createCustomFilter('movement', 'Jump', parts, 'id', 'today', 'Movement Type').group, 'Movement Type')
   assert.equal(createCustomFilter('combat', 'Cover', parts, 'id', 'today').group, undefined)
   assert.throws(() => createCustomFilter('combat', 'Cover', parts, 'id', 'today', 'Movement Location'), /group/i)
+  assert.throws(() => createCustomFilter('combat', 'Cover', parts, 'id', 'today', 'Movement Type'), /group/i)
+})
+
+test('Movement Type appears in movement group options and palettes', async () => {
+  assert.ok(groups.movement.includes('Movement Type'))
+  const editor = await renderToString(createSSRApp(CustomMovementFilterEditor, { type: 'movement', filters: [], save: async () => {} }))
+  assert.match(editor, /<option value="Movement Type">Movement Type<\/option>/)
+
+  const palette = await renderToString(createSSRApp(FilterPalette, {
+    filters: [{ id: 'movement-type', type: 'movement', label: 'Walk', iconName: null, group: 'Movement Type' }],
+    selectedId: null,
+    filterTypes: ['movement'],
+  }))
+  assert.match(palette, /Movement Type/)
+  assert.match(palette, />Walk</)
 })
 
 test('palette displays grouped and ungrouped filters without changing their order within groups', async () => {
