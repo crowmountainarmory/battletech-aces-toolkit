@@ -77,6 +77,17 @@ test('Movement Type appears in movement group options and palettes', async () =>
   assert.match(palette, />Walk</)
 })
 
+test('palette displays Movement Type before other movement groups', async () => {
+  const filters = [
+    { id: 'location', type: 'movement', label: 'Location', iconName: null, group: 'Movement Location' },
+    { id: 'relationship', type: 'movement', label: 'Relationship', iconName: null, group: 'Movement Relationship' },
+    { id: 'type', type: 'movement', label: 'Move', iconName: null, group: 'Movement Type' },
+  ]
+  const html = await renderToString(createSSRApp(FilterPalette, { filters, selectedId: null, filterTypes: ['movement'] }))
+  assert.ok(html.indexOf('Movement Type') < html.indexOf('Movement Location'))
+  assert.ok(html.indexOf('Movement Location') < html.indexOf('Movement Relationship'))
+})
+
 test('palette displays grouped and ungrouped filters without changing their order within groups', async () => {
   const filters = [
     { id: '1', type: 'combat', label: 'A', iconName: null, group: 'Combat Damage' },
